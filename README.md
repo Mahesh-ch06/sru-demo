@@ -17,6 +17,10 @@ The microphone stays open during the call. A local detector sends individual utt
 
 The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe), Sarvam's conversation model and Bulbul. Each turn starts with automatic language detection. For an unexpected Indic script it retries in Telugu. A reply in the wrong script triggers a [translation check](https://docs.sarvam.ai/api-reference/text/translate-text). Only links from [the university notes](lib/university.js) can appear as references.
 
+## Help with paying fees
+
+A student can say “నాకు ఫీజు కట్టడానికి డబ్బులు లేవు” or “I can’t afford this semester.” The assistant can check merit scholarships, explain how to ask [SRU Admissions](https://admission.sru.edu.in/) about concessions, and point to [Telangana ePASS](https://telanganaepass.cgg.gov.in/WhoareEligible.do) or [PM Vidyalaxmi](https://pmvidyalaxmi.co.in/) for further checks. It cannot confirm reimbursement, payment plans or loan approval. A counsellor number appears in the transcript when requested. The browser cannot place or transfer calls.
+
 ## Try a scholarship conversation
 
 Try “I want to join CSE” or “నాకు సీఎస్‌ఈలో చేరాలని ఉంది”. Plain CSE is a complete choice. Give a preferred name or skip it. You can correct it later by saying “Call me Sai”. Buddy uses the name when sharing your estimate. Accept the scholarship offer by voice, typing or tapping a reply. “Yes, for CSE” goes directly to Intermediate marks. No date of birth is needed. Try “అవును తెలుసుకోవాలనుంది” and then “920/1000”. You can correct the marks, switch branches, ask what is included, or ask for just Semester 2. Ask “How much is my scholarship?” after the estimate to hear the tuition saving per semester. A direct tuition question still works without a name.
@@ -29,7 +33,7 @@ The server reads the [SRU Buddy calculator snapshot](lib/scholarships.json) for 
 
 ## Privacy and conversation history
 
-Use a nickname and sample marks for a demonstration. Sarvam processes microphone audio and synthesises spoken replies. The browser sends up to 40 caller turns to the demo server to maintain context. The free-form chat model receives the selected course and up to six recent exchanges, excluding guided name and marks turns. The in-memory audio cache accepts only fixed public replies. There is no transcript or audio database. Ending a call resets context. Clearing the conversation or reloading the page removes the visible transcript. Provider processing policies apply.
+Use a nickname and sample marks for a demonstration. Sarvam processes microphone audio and synthesises spoken replies. The browser keeps the current course, optional name, marks and pending question in tab memory. Each request sends these details to the demo server alongside at most six recent exchanges. The browser omits the text of guided and financial support turns from that recent chat history. The free-form chat model receives the selected course and up to six recent exchanges, excluding guided name and marks turns. The in-memory audio cache accepts only fixed public replies. There is no transcript or audio database. Ending a call resets context. Clearing the conversation or reloading the page removes the visible transcript. Provider processing policies apply.
 
 The university notes are a dated snapshot of public SRU pages. Check the linked sources for current fees, deadlines and availability. The browser conversation is independent of the optional hosted telephone agent below.
 

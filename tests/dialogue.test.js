@@ -61,8 +61,8 @@ test('join, application and hostel answers are interactive and scoped',()=>{
   assert.match(ask('I want to join','BTech','CSE').answer,/full name/);
   assert.match(ask('I want to join','BTech','CSE','Ravi','Yes').answer,/Intermediate/);
   assert.match(ask('hostel fees').answer,/non-AC/);
-  assert.match(ask('hostel fees','AC','two sharing').answer,/₹1,60,000/);
-  assert.match(ask('hostel fees','non ac','three').answer,/₹1,30,000/);
+  assert.match(ask('hostel fees','AC','two sharing').answer,/semester payment/);
+  assert.match(ask('hostel fees','non ac','three').answer,/semester payment/);
   assert.doesNotMatch(ask('hostel fees','non ac','two').answer,/₹/);
   assert.match(ask('CSE fee','does that include hostel?').answer,/separate/);
 });

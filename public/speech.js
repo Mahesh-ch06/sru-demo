@@ -35,7 +35,7 @@ export class Detector {
     this.active = false;
     this.hits = this.gap = this.voiced = this.level = 0;
   }
-  push(frame, playback = false, shortAnswer = false) {
+  push(frame, playback = false, shortAnswer = false, pending = false) {
     let sum = 0;
     for (const x of frame) sum += x * x;
     const rms = this.level = Math.sqrt(sum / frame.length);
@@ -51,7 +51,9 @@ export class Detector {
       }
       // A quick "yes" often has only 80–120 ms of voiced sound. Keep the
       // higher playback energy threshold, but allow a short, sustained reply.
-      const startFrames = playback ? (shortAnswer ? 5 : 8) : 3;
+      // A start cancels an in-flight response. While waiting, require at
+      // least as much speech as a valid turn, so a tap cannot swallow it.
+      const startFrames = playback ? (shortAnswer ? 5 : 8) : pending ? (shortAnswer ? 4 : 6) : 3;
       if (this.hits < startFrames) return;
       this.voiced = this.hits;
       this.active = true;

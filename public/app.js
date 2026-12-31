@@ -14,9 +14,22 @@ try {
   code ||= sessionStorage.getItem('sru-demo-access') || '';
 } catch { /* The invitation also works without tab storage. */ }
 let auth = {};
-const session = { history: [], shortAnswer: false, connected: false, starting: false, muted: false, id: 0 };
+const session = { memory:null, history: [], shortAnswer: false, connected: false, starting: false, muted: false, id: 0 };
 let ctx, audioOut, turn, stream, capture, mic, started, timer, quietUntil = 0, audioMeter;
 let prefixFrames = null;
+let wakeLock;
+// Keep a foreground call awake on devices that allow it. This is optional
+// and must never block a call or outlive a hang-up.
+async function keepAwake() {
+  if (!navigator.wakeLock || !session.connected || document.hidden || wakeLock && !wakeLock.released) return;
+  const id=session.id;
+  try {
+    const lock=await navigator.wakeLock.request('screen');
+    if (session.id!==id || !session.connected || document.hidden || wakeLock && !wakeLock.released)
+      await lock.release();
+    else wakeLock=lock;
+  } catch { /* Power saving and browser policy can disallow screen locks. */ }
+}
 const sample = new Uint8Array(256);
 const views = {
   checking: ['Connecting', 'Talk to SRU Buddy', 'Checking your connection…'],
@@ -181,6 +194,8 @@ function interrupt() {
 }
 function endCall() {
   session.id++;
+  wakeLock?.release().catch(()=>{});
+  wakeLock=undefined;
   session.connected = session.starting = session.muted = false;
   interrupt();
   clearInterval(timer);
@@ -193,7 +208,7 @@ function endCall() {
   capture = mic = stream = null;
   if (ctx) { ctx.close().catch(() => {}); ctx = audioMeter = null; }
   transcript.querySelector('.choices')?.remove();
-  session.history = []; session.shortAnswer = false;
+  session.history = []; session.memory = null; session.shortAnswer = false;
   notice();
   view('ended');
 }
@@ -208,7 +223,7 @@ function startOutput() {
     audioOut = null;
     // Don't throw away the first syllable if the student answered just
     // as the last packet finished. Continue through the playback boundary.
-    if (!session.shortAnswer) {
+    if (!session.shortAnswer && !detector.active && !detector.hits) {
       quietUntil = performance.now() + 100;
       detector.clear();
     }
@@ -233,7 +248,7 @@ async function send(payload,frames) {
   try {
     const response = await fetch('/api/voice', {
       method:'POST', signal:task.signal, headers:{ ...auth, 'Content-Type':'application/json' },
-      body:JSON.stringify({ ...payload, history:session.history, streamAudio:true })
+      body:JSON.stringify({ ...payload, history:session.history, memory:session.memory, streamAudio:true })
     });
     if (response.status === 403 && turn === task) {
       endCall();
@@ -265,14 +280,13 @@ async function send(payload,frames) {
           task.progress = line('progress',data.lang === 'te-IN' ? 'ఒక్క క్షణం…' : 'SRU Buddy is thinking…',data.lang);
         } else if (data.type === 'reply') {
           replied = true;
-          session.shortAnswer = Boolean(data.options?.length);
+          session.shortAnswer = Boolean(data.options?.length || data.shortAnswer);
           task.frames = null;
           line('bot',data.text,data.lang,data.sources,data.options);
-          // Keep guided replies out of the model prompt.
-          // Older user turns keep the guided flow intact after side questions.
-          session.history.push({user:heard,answer:data.privateTurn ? '' : data.text,lang:data.lang});
-          if (session.history.length > 40) session.history.shift();
-          if (session.history.length > 6) session.history.at(-7).answer = '';
+          // Keep only the last six non-sensitive turns and validated call slots.
+          session.memory = data.memory;
+          session.history.push({user:data.privateTurn ? '' : heard, answer:data.privateTurn ? '' : data.text,lang:data.lang});
+          if (session.history.length > 6) session.history.shift();
           task.progress = line('progress',data.lang === 'te-IN' ? 'వాయిస్ సిద్ధమవుతోంది…' : 'Preparing voice…',data.lang);
         } else if (data.type === 'pcm' || data.type === 'audio') {
           const wav = data.type === 'audio';
@@ -281,7 +295,8 @@ async function send(payload,frames) {
             notice('Audio is unavailable. Read the reply in the transcript.');
             continue;
           }
-          if (ctx.state !== 'running') await ctx.resume();
+          if (ctx.state !== 'running') await Promise.race([ctx.resume(),new Promise((_,reject)=>
+            setTimeout(()=>reject(Error('Audio paused')),2500))]);
           if (turn !== task) return;
           const bytes = Uint8Array.from(atob(data.audio), c => c.charCodeAt(0));
           const queue = audioOut || startOutput();
@@ -317,11 +332,11 @@ async function send(payload,frames) {
 
 function receive(frame) {
   if (!session.connected || session.muted || performance.now() < quietUntil) return;
-  const action = detector.push(frame, Boolean(audioOut?.started), session.shortAnswer);
+  const action = detector.push(frame, Boolean(audioOut?.started), session.shortAnswer, Boolean(turn));
   if (action?.type === 'start') {
     // If a caller continued after a breath, keep the unfinished phrase and
     // retry as one utterance. Once a reply exists, this is an interruption.
-    if (turn?.frames && performance.now()-turn.sentAt < 700) {
+    if (turn?.frames && performance.now()-turn.sentAt < 1100) {
       prefixFrames = turn.frames;
       turn.heardRow?.remove();
     }
@@ -381,6 +396,7 @@ async function startCall() {
     };
     detector.clear(); quietUntil = 0;
     session.connected = true; session.starting = false;
+    keepAwake();
     started = performance.now(); updateTimer();
     timer = setInterval(updateTimer,1000);
     settle();
@@ -420,7 +436,7 @@ mute.onclick = () => {
   else view(stage.dataset.mode);
 };
 el('erase').onclick = () => {
-  interrupt(); session.history = []; session.shortAnswer = false; prefixFrames = null;
+  interrupt(); session.history = []; session.memory = null; session.shortAnswer = false; prefixFrames = null;
   transcript.replaceChildren(); el('erase').hidden = transcript.hidden = true;
   el('empty').hidden = false; detector.clear(); notice(); settle();
 };
@@ -431,6 +447,7 @@ window.addEventListener('hashchange',() => {
   if (new URLSearchParams(location.hash.slice(1)).has('call')) location.reload();
 });
 document.addEventListener('visibilitychange',() => {
+  if (!document.hidden) keepAwake();
   if (!document.hidden && session.connected && ctx?.state !== 'running')
     ctx?.resume().catch(() => notice('Audio paused. Reopen the call to continue.'));
 });
