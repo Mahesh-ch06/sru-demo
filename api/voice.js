@@ -1,5 +1,6 @@
 import { transcribe, respond, speak, streamSpeech, languageFor, ServiceError } from '../lib/sarvam.js';
 import { access } from '../lib/access.js';
+import { withoutBirthDate } from '../lib/admissions.js';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (data, status = 200) => Response.json(data, { status, headers });
@@ -55,8 +56,9 @@ export async function conversation(turn, send, signal) {
   const { text, detected } = turn.wav ? await transcribe(turn.wav, signal) : turn;
   if (!text || !/[\p{L}\p{N}]/u.test(text)) return send({ type: 'skip' });
   const lang = languageFor(text, detected, history.at(-1)?.lang);
-  send({ type: 'heard', text: text.slice(0, 800), lang });
-  const reply = await respond(text.slice(0, 800), lang, history, signal);
+  const utterance = withoutBirthDate(text.slice(0,800));
+  send({ type: 'heard', text:utterance, lang });
+  const reply = await respond(utterance, lang, history, signal);
   send({ type: 'reply', text:reply.text, sources:reply.sources, options:reply.options, privateTurn:reply.publicPhrase === false, lang });
   if (turn.streamAudio) return streamSpeech(reply,lang,send,signal);
   const audio = await speak(reply.text, lang, signal);

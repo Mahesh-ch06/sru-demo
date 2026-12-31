@@ -19,7 +19,7 @@ The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/tra
 
 ## Try a scholarship conversation
 
-Try “I want to join CSE” or “నాకు సీఎస్‌ఈలో చేరాలని ఉంది”. Plain CSE is a complete choice. Give a preferred name or skip it. Accept the scholarship offer by voice, typing or tapping a reply. Try “అవును తెలుసుకోవాలనుంది” and then “920/1000”. You can correct the marks, switch branches, ask what is included, or ask for just Semester 2. A direct tuition question still works without a name.
+Try “I want to join CSE” or “నాకు సీఎస్‌ఈలో చేరాలని ఉంది”. Plain CSE is a complete choice. Give a preferred name or skip it. You can correct it later by saying “Call me Sai”. Buddy uses the name when sharing your estimate. Accept the scholarship offer by voice, typing or tapping a reply. “Yes, for CSE” goes directly to Intermediate marks. No date of birth is needed. Try “అవును తెలుసుకోవాలనుంది” and then “920/1000”. You can correct the marks, switch branches, ask what is included, or ask for just Semester 2. Ask “How much is my scholarship?” after the estimate to hear the tuition saving per semester. A direct tuition question still works without a name.
 
 The server reads the [SRU Buddy calculator snapshot](lib/scholarships.json) for 2027–28. It matches the student's score against the exported ranges and reads the precomputed tuition and first two semester totals. Those totals include mandatory charges and exclude optional accommodation, transport and concessions. Each is an estimate subject to university verification. There is no yearly or full-course quote. Standard tuition for a selected study year is listed [by semester](lib/tuition.js).
 
