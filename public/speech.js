@@ -58,7 +58,10 @@ export class Detector {
       this.voiced++;
       this.gap = 0;
     } else this.gap++;
-    if (this.gap < 34 && this.frames.length < 1150) return;
+    // Short turns like a course name should finish quickly. Give a longer
+    // question extra room for a breath before recognising the end of the turn.
+    const endGap = this.voiced < 65 ? 21 : 25;
+    if (this.gap < endGap && this.frames.length < 1150) return;
     const frames = this.frames.slice(0, this.frames.length - Math.max(0, this.gap - 8));
     const valid = this.voiced >= 6 && frames.length >= 10;
     this.clear();

@@ -1,5 +1,6 @@
 import { Detector, Frames, wavBytes, encode } from './speech.js';
 import { drawOrb } from './orb.js';
+import { VoiceQueue } from './playback.js';
 
 const el = id => document.getElementById(id);
 const call = el('call'), mute = el('mute'), stage = el('stage'), transcript = el('messages');
@@ -15,6 +16,7 @@ try {
 let auth = {};
 const session = { history: [], connected: false, starting: false, muted: false, id: 0 };
 let ctx, audioOut, turn, stream, capture, mic, started, timer, quietUntil = 0, audioMeter;
+let prefixFrames = null;
 const sample = new Uint8Array(256);
 const views = {
   checking: ['Connecting', 'Talk to SRU Buddy', 'Checking your connection…'],
@@ -161,9 +163,7 @@ function interrupt() {
     turn = null;
   }
   if (audioOut) {
-    audioOut.onended = null;
     audioOut.stop();
-    audioOut.disconnect();
     audioOut = null;
   }
 }
@@ -172,6 +172,7 @@ function endCall() {
   session.connected = session.starting = session.muted = false;
   interrupt();
   clearInterval(timer);
+  prefixFrames = null;
   detector.clear();
   if (capture?.port) capture.port.onmessage = null;
   if (capture && !capture.port) capture.onaudioprocess = null;
@@ -184,34 +185,29 @@ function endCall() {
   view('ended');
 }
 
-async function play(audio, task) {
-  const bytes = Uint8Array.from(atob(audio), c => c.charCodeAt(0));
-  const buffer = await ctx.decodeAudioData(bytes.buffer);
-  if (turn !== task) return;
-  if (ctx.state !== 'running') await ctx.resume();
-  if (turn !== task) return;
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.connect(audioMeter);
-  audioOut = source;
-  detector.clear();
-  quietUntil = performance.now() + 200;
-  source.onended = () => {
-    if (audioOut !== source) return;
-    source.disconnect();
+function startOutput() {
+  const queue = new VoiceQueue(ctx,audioMeter,() => {
+    detector.clear();
+    quietUntil = performance.now() + 180;
+    view('reply');
+  },() => {
+    if (audioOut !== queue) return;
     audioOut = null;
-    quietUntil = performance.now() + 130;
+    quietUntil = performance.now() + 100;
     detector.clear();
     settle();
-  };
-  source.start();
-  view('reply');
+  });
+  audioOut = queue;
+  return queue;
 }
 
-async function send(payload) {
+async function send(payload,frames) {
   interrupt();
+  prefixFrames = null;
   detector.clear();
   const task = turn = new AbortController();
+  task.frames = frames;
+  task.sentAt = performance.now();
   const timeout = setTimeout(() => task.abort(), 55000);
   view('busy'); notice();
   task.progress = line('progress',payload.audio ? 'Transcribing…' : 'Sending…');
@@ -219,7 +215,7 @@ async function send(payload) {
   try {
     const response = await fetch('/api/voice', {
       method:'POST', signal:task.signal, headers:{ ...auth, 'Content-Type':'application/json' },
-      body:JSON.stringify({ ...payload, history:session.history })
+      body:JSON.stringify({ ...payload, history:session.history, streamAudio:true })
     });
     if (response.status === 403 && turn === task) {
       endCall();
@@ -247,17 +243,34 @@ async function send(payload) {
         task.progress?.remove();
         if (data.type === 'heard') {
           heard = data.text;
-          line('user',heard,data.lang);
+          task.heardRow = line('user',heard,data.lang);
           task.progress = line('progress','SRU Buddy is thinking…');
         } else if (data.type === 'reply') {
           replied = true;
+          task.frames = null;
           line('bot',data.text,data.lang,data.sources);
           session.history = [...session.history,{user:heard,answer:data.text,lang:data.lang}].slice(-6);
           task.progress = line('progress','Preparing voice…');
-        } else if (data.type === 'audio') {
+        } else if (data.type === 'pcm' || data.type === 'audio') {
+          const wav = data.type === 'audio';
+          if (wav) complete = true;
+          if (!ctx) {
+            notice('Audio is unavailable. Read the reply in the transcript.');
+            continue;
+          }
+          if (ctx.state !== 'running') await ctx.resume();
+          if (turn !== task) return;
+          const bytes = Uint8Array.from(atob(data.audio), c => c.charCodeAt(0));
+          const queue = audioOut || startOutput();
+          if (wav) {
+            const buffer = await ctx.decodeAudioData(bytes.buffer);
+            if (turn !== task) return;
+            queue.push(buffer);
+            queue.finish();
+          } else queue.pcm(bytes,data.rate);
+        } else if (data.type === 'done') {
           complete = true;
-          if (ctx) await play(data.audio, task);
-          else notice('Audio is unavailable. Read the reply in the transcript.');
+          audioOut?.finish();
         } else if (data.type === 'skip' || data.type === 'error') {
           complete = true;
           notice(data.message || 'I couldn’t hear the words. Try speaking a little closer.');
@@ -272,8 +285,9 @@ async function send(payload) {
     clearTimeout(timeout);
     task.progress?.remove();
     if (turn === task) {
+      audioOut?.finish();
       turn = null;
-      if (!audioOut) settle();
+      if (!audioOut && !detector.active) settle();
     }
   }
 }
@@ -282,12 +296,23 @@ function receive(frame) {
   if (!session.connected || session.muted || performance.now() < quietUntil) return;
   const action = detector.push(frame, Boolean(audioOut));
   if (action?.type === 'start') {
+    // If a caller continued after a breath, keep the unfinished phrase and
+    // retry as one utterance. Once a reply exists, this is an interruption.
+    if (turn?.frames && performance.now()-turn.sentAt < 700) {
+      prefixFrames = turn.frames;
+      turn.heardRow?.remove();
+    }
     interrupt();
     notice();
     view('hearing');
   } else if (action?.type === 'turn') {
-    send({audio:encode(wavBytes(action.frames))});
-  } else if (action?.type === 'noise') settle();
+    const joined = prefixFrames && prefixFrames.length + action.frames.length <= 1150
+      ? prefixFrames.concat(action.frames) : action.frames;
+    send({audio:encode(wavBytes(joined))},joined);
+  } else if (action?.type === 'noise') {
+    if (prefixFrames) send({audio:encode(wavBytes(prefixFrames))},prefixFrames);
+    else settle();
+  }
 }
 
 async function startCall() {
@@ -365,13 +390,14 @@ call.onclick = () => {
 };
 mute.onclick = () => {
   session.muted = !session.muted;
+  prefixFrames = null;
   stream.getAudioTracks().forEach(t => { t.enabled = !session.muted; });
   detector.clear(); notice();
   if (!turn && !audioOut) settle();
   else view(stage.dataset.mode);
 };
 el('erase').onclick = () => {
-  interrupt(); session.history = [];
+  interrupt(); session.history = []; prefixFrames = null;
   transcript.replaceChildren(); el('erase').hidden = transcript.hidden = true;
   el('empty').hidden = false; detector.clear(); notice(); settle();
 };

@@ -1,4 +1,4 @@
-import { transcribe, respond, speak, languageFor, ServiceError } from '../lib/sarvam.js';
+import { transcribe, respond, speak, streamSpeech, languageFor, ServiceError } from '../lib/sarvam.js';
 import { access } from '../lib/access.js';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -23,11 +23,12 @@ function allowed(request) {
 export function decodeTurn(value) {
   if (!value || typeof value !== 'object') throw Error();
   const { text, audio, history = [] } = value;
+  const streamAudio = value.streamAudio === true;
   if (!Array.isArray(history) || history.length > 6 || history.some(p =>
     !p || typeof p.user !== 'string' || typeof p.answer !== 'string' ||
     p.user.length > 800 || p.answer.length > 800 || !['te-IN','en-IN'].includes(p.lang))) throw Error();
   if (text !== undefined && !audio && typeof text === 'string' && text.trim() && text.length <= 500)
-    return { text: text.trim(), history };
+    return { text: text.trim(), history, streamAudio };
   if (text !== undefined || typeof audio !== 'string' || audio.length > 1100000) throw Error();
   const wav = Buffer.from(audio, 'base64');
   if (wav.length < 6400 || wav.length > 800044 || wav.length % 2 !== 0 ||
@@ -36,7 +37,7 @@ export function decodeTurn(value) {
     wav.readUInt16LE(20) !== 1 || wav.readUInt16LE(22) !== 1 || wav.readUInt32LE(24) !== 16000 ||
     wav.readUInt16LE(34) !== 16 || wav.toString('ascii', 36, 40) !== 'data' ||
     wav.readUInt32LE(40) !== wav.length - 44) throw Error();
-  return { wav, history };
+  return { wav, history, streamAudio };
 }
 
 async function read(request) {
@@ -56,7 +57,8 @@ export async function conversation(turn, send, signal) {
   const lang = languageFor(text, detected, history.at(-1)?.lang);
   send({ type: 'heard', text: text.slice(0, 800), lang });
   const reply = await respond(text.slice(0, 800), lang, history, signal);
-  send({ type: 'reply', ...reply, lang });
+  send({ type: 'reply', text:reply.text, sources:reply.sources, lang });
+  if (turn.streamAudio) return streamSpeech(reply,lang,send,signal);
   const audio = await speak(reply.text, lang, signal);
   send({ type: 'audio', audio });
 }
