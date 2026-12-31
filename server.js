@@ -23,7 +23,7 @@ createServer(async (req, res) => {
       Readable.fromWeb(reply.body).on('error', () => res.destroy()).pipe(res);
       return;
     }
-    const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    const name = url.pathname === '/' || /^\/join\/[\w.-]+\/?$/.test(url.pathname) ? 'index.html' : url.pathname.slice(1);
     if (!/^[a-z0-9-]+\.(js|css|html|svg)$/.test(name)) throw Error();
     const contents = await readFile(new URL('./public/' + name, import.meta.url));
     res.setHeader('Content-Type', types[name.split('.').pop()] + '; charset=utf-8');

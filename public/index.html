@@ -43,9 +43,13 @@
         <h1 id="title">Talk to SRU Buddy</h1>
         <p id="hint">Ask about SR University in English or Telugu.</p>
       </div>
-      <div class="controls">
+      <form id="accessForm" hidden>
+        <input id="accessCode" aria-label="Demo code" placeholder="Demo code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="250" required>
+        <button type="submit">Continue</button>
+      </form>
+      <div class="controls" id="callControls">
         <button class="icon-btn" id="mute" hidden title="Mute" aria-label="Mute microphone" aria-pressed="false"><svg><use href="#mic"/></svg></button>
-        <button id="call"><svg><use href="#phone"/></svg><span>Start call</span></button>
+        <button id="call" disabled><svg><use href="#phone"/></svg><span>Connecting…</span></button>
       </div>
       <p id="notice" role="alert" hidden></p>
     </section>

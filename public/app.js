@@ -5,31 +5,22 @@ const el = id => document.getElementById(id);
 const call = el('call'), mute = el('mute'), stage = el('stage'), transcript = el('messages');
 const question = el('question'), submit = el('composer').querySelector('button');
 const detector = new Detector();
-let code = new URLSearchParams(location.hash.slice(1)).get('call');
+const accessForm = el('accessForm'), accessCode = el('accessCode');
+const pathCode = location.pathname.match(/^\/join\/([\w.-]+)\/?$/)?.[1];
+const fragmentCode = new URLSearchParams(location.hash.slice(1)).get('call');
+let code = pathCode || fragmentCode || '';
 try {
-  if (code) {
-    sessionStorage.setItem('sru-demo-access', code);
-  } else code = sessionStorage.getItem('sru-demo-access');
-} catch { /* A link can still be used when browser storage is disabled. */ }
-const auth = code ? { 'X-Demo-Code': code } : {};
-// Start the health check while the page loads, without turning the mic on.
-const availability = () => fetch('/api/voice', { headers:auth, signal:AbortSignal.timeout(15000) })
-  .then(r => r.ok ? r.json() : null).catch(() => null);
-const ready = availability();
+  code ||= sessionStorage.getItem('sru-demo-access') || '';
+} catch { /* The invitation also works without tab storage. */ }
+let auth = {};
 const session = { history: [], connected: false, starting: false, muted: false, id: 0 };
 let ctx, audioOut, turn, stream, capture, mic, started, timer, quietUntil = 0, audioMeter;
 const sample = new Uint8Array(256);
-ready.then(state => {
-  if (!state || (state.ready && !state.locked)) return;
-  if (session.starting || session.connected) endCall();
-  el('status').textContent = 'Unavailable';
-  stage.dataset.mode = 'error';
-  el('title').textContent = state.locked ? 'Private demo' : 'Setup required';
-  el('hint').textContent = state.locked ? 'Open the full invitation link to start a call.' : 'Add a Sarvam key on the server.';
-  for (const c of document.querySelectorAll('#call, .examples button, #question, #composer button')) c.disabled = true;
-});
-
 const views = {
+  checking: ['Connecting', 'Talk to SRU Buddy', 'Checking your connection…'],
+  invite: ['Demo access', 'Welcome to SRU Buddy', 'Open your call link or enter the demo code below.'],
+  offline: ['Disconnected', 'Couldn’t connect', 'Check your network and try again.'],
+  missing: ['Setup required', 'Voice service unavailable', 'The server needs a Sarvam key.'],
   idle: ['Ready', 'Talk to SRU Buddy', 'Ask about SR University in English or Telugu.'],
   starting: ['Connecting', 'Getting ready…', 'Allow microphone access to start your call.'],
   listening: ['Connected', 'Listening…', 'Say hello or ask a question. Pause for a reply.'],
@@ -64,6 +55,56 @@ function notice(message = '') {
   el('notice').textContent = message;
   el('notice').hidden = !message;
 }
+function accessView(mode) {
+  const enabled = mode === 'idle';
+  accessForm.hidden = mode !== 'invite';
+  el('callControls').hidden = mode === 'invite';
+  for (const item of document.querySelectorAll('.examples button, #question')) item.disabled = !enabled;
+  submit.disabled = !enabled || !question.value.trim();
+  call.disabled = !enabled && mode !== 'offline';
+  view(mode);
+  if (mode === 'checking' || mode === 'missing') call.querySelector('span').textContent = mode === 'checking' ? 'Connecting…' : 'Unavailable';
+  if (mode === 'offline') call.querySelector('span').textContent = 'Retry';
+}
+
+async function connect(candidate) {
+  notice();
+  accessView('checking');
+  const headers = candidate ? { 'X-Demo-Code': candidate } : {};
+  try {
+    const response = await fetch('/api/voice', {
+      headers, cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw Error();
+    const state = await response.json();
+    if (!state.ready) return accessView('missing');
+    if (state.locked) {
+      accessView('invite');
+      if (candidate) notice('This demo code is invalid or expired. Try your latest link.');
+      return;
+    }
+    // Keep the current tab working even if an in-app browser blocks cookies.
+    auth = headers;
+    code = candidate;
+    accessCode.value = '';
+    try {
+      if (candidate) sessionStorage.setItem('sru-demo-access', candidate);
+    } catch { /* Cookie and in-memory header still work. */ }
+    accessView('idle');
+  } catch { accessView('offline'); }
+}
+
+accessForm.onsubmit = event => {
+  event.preventDefault();
+  const input = accessCode.value.trim();
+  const candidate = input.match(/\/join\/([\w.-]+)\/?$/)?.[1] || input;
+  if (!/^[\w.-]{1,128}$/.test(candidate) || /^sk[_-]/i.test(candidate)) {
+    accessCode.value = '';
+    notice('Use the demo code here. Keep API keys on the server.');
+    return;
+  }
+  connect(candidate);
+};
 function updateTimer() {
   const seconds = Math.floor((performance.now() - started) / 1000);
   el('timer').textContent = [Math.floor(seconds/60), seconds%60].map(v => String(v).padStart(2,'0')).join(':');
@@ -180,6 +221,12 @@ async function send(payload) {
       method:'POST', signal:task.signal, headers:{ ...auth, 'Content-Type':'application/json' },
       body:JSON.stringify({ ...payload, history:session.history })
     });
+    if (response.status === 403 && turn === task) {
+      endCall();
+      accessView('invite');
+      notice('Access expired. Reopen your latest call link.');
+      return;
+    }
     if (!response.ok) {
       const info = await response.json().catch(() => null);
       if (turn === task) notice(info?.error || 'The server is unavailable. Please try again.');
@@ -311,7 +358,11 @@ question.oninput = () => { submit.disabled = !question.value.trim(); };
 document.querySelectorAll('.examples button').forEach(btn => {
   btn.onclick = () => type(btn.querySelector('span').textContent);
 });
-call.onclick = () => session.connected || session.starting ? endCall() : startCall();
+call.onclick = () => {
+  if (stage.dataset.mode === 'offline') return connect(code);
+  if (session.connected || session.starting) endCall();
+  else startCall();
+};
 mute.onclick = () => {
   session.muted = !session.muted;
   stream.getAudioTracks().forEach(t => { t.enabled = !session.muted; });
@@ -334,6 +385,7 @@ document.addEventListener('visibilitychange',() => {
   if (!document.hidden && session.connected && ctx?.state !== 'running')
     ctx?.resume().catch(() => notice('Audio paused. Reopen the call to continue.'));
 });
+connect(/^[\w.-]{1,128}$/.test(code) && !/^sk[_-]/i.test(code) ? code : '');
 drawOrb(el('orb'), () => {
   let level = detector.level;
   if (audioOut && audioMeter) {

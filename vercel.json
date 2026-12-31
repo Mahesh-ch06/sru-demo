@@ -32,5 +32,11 @@
   ],
   "regions": [
     "bom1"
+  ],
+  "rewrites": [
+    {
+      "source": "/join/:pass",
+      "destination": "/index.html"
+    }
   ]
 }

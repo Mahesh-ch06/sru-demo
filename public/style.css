@@ -167,3 +167,11 @@ dialog button {float:right}
 @media (prefers-reduced-motion:reduce) {
   * {transition:none!important}
 }
+
+#accessForm {width:min(370px,100%);margin:24px auto clamp(55px,8vh,96px)}
+#accessForm button {width:auto;font-weight:550;padding-inline:15px;font-size:14px}
+#accessCode {font-size:16px}
+#call:disabled,.examples button:disabled {opacity:.6}
+@media (max-width:720px) {
+  #accessForm {margin:18px auto 44px}
+}

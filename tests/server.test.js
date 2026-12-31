@@ -104,3 +104,41 @@ test('the voice model receives corrected English when a prior Telugu turn leaks 
   assert.deepEqual(steps,['/v2/chat/completions','/translate','/text-to-speech']);
   assert.match(result,/Near Warangal/);
 });
+
+test('a valid phone invitation unlocks a later tab without exposing the server secrets', async t => {
+  const { invitation } = await import('../lib/access.js');
+  const code = invitation();
+  const get = headers => handle(new Request(base+'/api/voice',{headers}));
+  const opened = await get({'x-demo-code':code});
+  assert.deepEqual(await opened.json(), {ready:true,locked:false});
+  const cookie = opened.headers.get('set-cookie');
+  assert.match(cookie,/Secure; HttpOnly; SameSite=Lax/);
+  assert.doesNotMatch(cookie,/test-gate|offline-test/);
+  assert.ok(!cookie.includes(code));
+  const saved = { cookie: cookie.split(';')[0] };
+  const next = await get(saved);
+  assert.deepEqual(await next.json(), {ready:true,locked:false});
+  assert.equal(next.headers.has('set-cookie'),false);
+  t.mock.method(globalThis,'fetch',async url=>url.endsWith('/chat/completions') ?
+    Response.json({choices:[{message:{content:'Hello!'}}]}) : Response.json({audios:['audio']}));
+  const spoken = await post({text:'hello'},{'x-demo-code':'',...saved});
+  assert.equal(spoken.status,200);
+  assert.match(await spoken.text(),/"type":"audio"/);
+  const current = Date.now();
+  t.mock.method(Date, 'now', () => current + 8*24*3600*1000);
+  assert.equal((await (await get(saved)).json()).locked,true);
+  assert.equal((await (await get({'x-demo-code':code})).json()).locked,true);
+});
+
+test('bad, missing and revoked invitations stay locked and old links still work', async () => {
+  const { invitation } = await import('../lib/access.js');
+  const code = invitation();
+  const check = async x => (await (await handle(new Request(base,{headers:{'x-demo-code':x}}))).json()).locked;
+  assert.equal(await check('test-gate'),false);
+  assert.equal(await check(''),true);
+  assert.equal(await check('invalid'),true);
+  assert.equal(await check(code.slice(0,-1) + (code.endsWith('b')?'a':'b')),true);
+  process.env.DEMO_ACCESS_CODE = 'replacement-test';
+  try { assert.equal(await check(code),true); }
+  finally { process.env.DEMO_ACCESS_CODE = 'test-gate'; }
+});

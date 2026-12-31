@@ -1,5 +1,5 @@
 import { transcribe, respond, speak, languageFor, ServiceError } from '../lib/sarvam.js';
-import { timingSafeEqual } from 'node:crypto';
+import { access } from '../lib/access.js';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (data, status = 200) => Response.json(data, { status, headers });
@@ -18,13 +18,6 @@ function allowed(request) {
   if (count >= 20 || requests.size > 1000) return false;
   requests.set(id, count + 1);
   return true;
-}
-
-function hasAccess(request) {
-  if (!process.env.DEMO_ACCESS_CODE) return true;
-  const supplied = Buffer.from(request.headers.get('x-demo-code') || '');
-  const expected = Buffer.from(process.env.DEMO_ACCESS_CODE);
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
 export function decodeTurn(value) {
@@ -70,12 +63,17 @@ export async function conversation(turn, send, signal) {
 
 export async function handle(request) {
   const ready = Boolean(process.env.SARVAM_API_KEY?.trim());
-  if (request.method === 'GET') return json({ ready, locked: !hasAccess(request) });
+  const gate = access(request);
+  if (request.method === 'GET') {
+    const result = json({ ready, locked: !gate.allowed });
+    if (gate.cookie) result.headers.set('Set-Cookie', gate.cookie);
+    return result;
+  }
   if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const origin = request.headers.get('origin');
   if ((origin && origin !== new URL(request.url).origin) ||
-    request.headers.get('sec-fetch-site') === 'cross-site' || !hasAccess(request))
-    return json({ error: 'Open your private demo link to make a call.' }, 403);
+    request.headers.get('sec-fetch-site') === 'cross-site' || !gate.allowed)
+    return json({ error: 'Reopen your call link or enter your demo code.' }, 403);
   if (!ready) return json({ error: 'Add SARVAM_API_KEY on the server to enable calls.' }, 503);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'Expected JSON.' }, 415);
   if (Number(request.headers.get('content-length')) > limit) return json({ error: 'Turn too long.' }, 413);
