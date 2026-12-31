@@ -153,6 +153,7 @@ dialog button {float:right}
   .placeholder {display:none}
   .examples {padding-top:18px;gap:8px}
   #messages {height:clamp(180px,28svh,350px);flex:none}
+  #messages:has(.choices) {height:clamp(310px,52svh,500px)}
   input {font-size:16px}
   .empty {flex:auto}
   .line {margin-bottom:12px}
@@ -175,3 +176,8 @@ dialog button {float:right}
 @media (max-width:720px) {
   #accessForm {margin:18px auto 44px}
 }
+:lang(te) {font-family:"Noto Sans Telugu","Nirmala UI","Kohinoor Telugu",sans-serif}
+.choices {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.choices button {padding:8px 13px;min-height:40px;border:1px solid #a9a5ff59;background:#746af417;border-radius:18px;color:#dad7ff;font-size:14px}
+.choices button:hover {background:#746af436}
+.choices:lang(te) button {font-size:16px}
