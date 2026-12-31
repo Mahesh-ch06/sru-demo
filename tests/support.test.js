@@ -187,3 +187,15 @@ test('shared phrase cache excludes names, mark readbacks and personal results',(
   for (const question of ['955','My tuition only','What were my marks?'])
     assert.equal(ask(question).publicPhrase,false);
 });
+
+test('a curriculum question uses the chosen course and the CSE programme page',()=>{
+  const ask=phone();
+  ask('CSE'); ask('Skip'); ask('Yes');
+  const topics=ask('What will I learn in this course?');
+  assert.match(topics.text,/programming.*databases/);
+  assert.match(topics.sources[0].href,/cse-btech/);
+  assert.match(ask('ఏం నేర్పిస్తారు?').text,/ప్రోగ్రామింగ్/);
+  assert.match(ask('Is there any practical work?').text,/projects/);
+  assert.match(ask('How do I join a coding club?').text,/Coding Club/);
+  assert.match(ask('920').text,/30%.*CSE/);
+});

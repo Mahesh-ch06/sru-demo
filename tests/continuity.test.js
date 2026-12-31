@@ -104,12 +104,12 @@ test('a general model cannot restart course selection or offer an untracked scho
   for (reply of ['Which specialization would you like to join in CSE?', 'Would you prefer AI or Machine Learning?',
     'Which CSE course would you like?', 'CSE covers software. Which branch do you want to join?',
     'Would you like to know about the scholarship?', 'Which field of CSE do you want to study?']) {
-    const actual=await respond('What will I learn?','en-IN',history,AbortSignal.timeout(1000));
+    const actual=await respond('Can I borrow a laptop?','en-IN',history,AbortSignal.timeout(1000));
     assert.doesNotMatch(actual.text,/which|would you prefer|would you like/i);
     assert.ok(actual.text.length);
   }
   reply='సీఎస్‌ఈలో ఏ స్పెషలైజేషన్ ఎంచుకుంటారు?';
-  assert.doesNotMatch((await respond('ఏం నేర్పిస్తారు?','te-IN',history,AbortSignal.timeout(1000))).text,/స్పెషలైజేషన్/);
+  assert.doesNotMatch((await respond('ల్యాప్‌టాప్ అవసరమా?','te-IN',history,AbortSignal.timeout(1000))).text,/స్పెషలైజేషన్/);
 });
 
 test('brief yes survives microphone turn detection while a click does not',()=>{

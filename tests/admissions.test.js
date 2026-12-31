@@ -151,7 +151,7 @@ test('a model side question gets the selected course but no guided names or scor
     return Response.json({choices:[{message:{content:'CSE focuses on computing.'}}]});
   });
   const history = talk(...start,'920');
-  const result = await respond('What will I study?','en-IN',history,AbortSignal.timeout(1000));
+  const result = await respond('Can I use a personal laptop in class?','en-IN',history,AbortSignal.timeout(1000));
   assert.match(result.text,/computing/);
 });
 
