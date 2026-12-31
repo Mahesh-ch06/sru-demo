@@ -7,3 +7,6 @@ __pycache__/
 *.m4a
 *.ogg
 *.webm
+.vercel/
+node_modules/
+*.log

@@ -1,0 +1,14 @@
+.env
+.env.*
+.git/
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.ogg
+*.log
+*.py
+*.md
+tests/
+.venv/
+__pycache__/

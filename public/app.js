@@ -1,0 +1,346 @@
+import { Detector, Frames, wavBytes, encode } from './speech.js';
+import { drawOrb } from './orb.js';
+
+const el = id => document.getElementById(id);
+const call = el('call'), mute = el('mute'), stage = el('stage'), transcript = el('messages');
+const question = el('question'), submit = el('composer').querySelector('button');
+const detector = new Detector();
+let code = new URLSearchParams(location.hash.slice(1)).get('call');
+try {
+  if (code) {
+    sessionStorage.setItem('sru-demo-access', code);
+  } else code = sessionStorage.getItem('sru-demo-access');
+} catch { /* A link can still be used when browser storage is disabled. */ }
+const auth = code ? { 'X-Demo-Code': code } : {};
+// Start the health check while the page loads, without turning the mic on.
+const availability = () => fetch('/api/voice', { headers:auth, signal:AbortSignal.timeout(15000) })
+  .then(r => r.ok ? r.json() : null).catch(() => null);
+const ready = availability();
+const session = { history: [], connected: false, starting: false, muted: false, id: 0 };
+let ctx, audioOut, turn, stream, capture, mic, started, timer, quietUntil = 0, audioMeter;
+const sample = new Uint8Array(256);
+ready.then(state => {
+  if (!state || (state.ready && !state.locked)) return;
+  if (session.starting || session.connected) endCall();
+  el('status').textContent = 'Unavailable';
+  stage.dataset.mode = 'error';
+  el('title').textContent = state.locked ? 'Private demo' : 'Setup required';
+  el('hint').textContent = state.locked ? 'Open the full invitation link to start a call.' : 'Add a Sarvam key on the server.';
+  for (const c of document.querySelectorAll('#call, .examples button, #question, #composer button')) c.disabled = true;
+});
+
+const views = {
+  idle: ['Ready', 'Talk to SRU Buddy', 'Ask about SR University in English or Telugu.'],
+  starting: ['Connecting', 'Getting ready…', 'Allow microphone access to start your call.'],
+  listening: ['Connected', 'Listening…', 'Say hello or ask a question. Pause for a reply.'],
+  hearing: ['Connected', 'I can hear you', 'Keep speaking. I’ll answer when you pause.'],
+  busy: ['Thinking', 'One moment…', 'I’m working on your answer.'],
+  reply: ['Speaking', 'SRU Buddy is speaking', 'You can interrupt by speaking.'],
+  muted: ['Muted', 'Microphone muted', 'Unmute to continue your call.'],
+  ended: ['Call ended', 'Call ended', 'Your microphone is off.'],
+  error: ['Unavailable', 'Couldn’t start the call', 'You can also type a question.']
+};
+function view(mode) {
+  const [status,title,hint] = views[mode];
+  stage.dataset.mode = mode;
+  el('status').textContent = status;
+  el('title').textContent = title;
+  el('hint').textContent = mode === 'reply' && (!session.connected || session.muted) ?
+    'You can read along in the transcript.' : hint;
+  const active = session.connected || session.starting;
+  stage.classList.toggle('in-call',active);
+  call.classList.toggle('end',active);
+  call.querySelector('span').textContent = session.starting ? 'Cancel' : (session.connected ? 'End call' : 'Start call');
+  mute.hidden = !session.connected;
+  mute.setAttribute('aria-pressed',String(session.muted));
+  mute.setAttribute('aria-label', (session.muted ? 'Unmute' : 'Mute') + ' microphone');
+  mute.title = session.muted ? 'Unmute' : 'Mute';
+  mute.querySelector('use').setAttribute('href',session.muted ? '#mic-off' : '#mic');
+}
+function settle() {
+  view(session.starting ? 'starting' : !session.connected ? 'idle' : session.muted ? 'muted' : 'listening');
+}
+function notice(message = '') {
+  el('notice').textContent = message;
+  el('notice').hidden = !message;
+}
+function updateTimer() {
+  const seconds = Math.floor((performance.now() - started) / 1000);
+  el('timer').textContent = [Math.floor(seconds/60), seconds%60].map(v => String(v).padStart(2,'0')).join(':');
+}
+function line(who, text, lang = '', links = []) {
+  el('empty').hidden = true;
+  el('erase').hidden = transcript.hidden = false;
+  const row = document.createElement('div');
+  row.className = 'line ' + who;
+  if (who !== 'progress') {
+    const name = document.createElement('b');
+    if (who === 'user') name.textContent = 'You';
+    else {
+      const logo = new Image();
+      logo.alt = ''; logo.src = '/mark.svg';
+      name.append(logo,'SRU Buddy');
+    }
+    row.append(name);
+  }
+  const content = document.createElement('p');
+  content.textContent = text;
+  content.lang = lang;
+  row.append(content);
+  for (const source of links) {
+    const link = document.createElement('a');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.href = source.href;
+    link.textContent = source.title + ' ↗';
+    row.append(link);
+  }
+  transcript.append(row);
+  while (transcript.children.length > 80) transcript.firstChild.remove();
+  transcript.scrollTop = transcript.scrollHeight;
+  return row;
+}
+
+function activateAudio() {
+  if (!ctx || ctx.state === 'closed') {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) throw Error('Audio unavailable');
+    ctx = new Context({ latencyHint: 'interactive' });
+    audioMeter = ctx.createAnalyser();
+    audioMeter.fftSize = 256;
+    audioMeter.connect(ctx.destination);
+  }
+  return ctx.resume();
+}
+
+function interrupt() {
+  if (turn) {
+    turn.abort();
+    turn.progress?.remove();
+    turn = null;
+  }
+  if (audioOut) {
+    audioOut.onended = null;
+    audioOut.stop();
+    audioOut.disconnect();
+    audioOut = null;
+  }
+}
+function endCall() {
+  session.id++;
+  session.connected = session.starting = session.muted = false;
+  interrupt();
+  clearInterval(timer);
+  detector.clear();
+  if (capture?.port) capture.port.onmessage = null;
+  if (capture && !capture.port) capture.onaudioprocess = null;
+  capture?.disconnect(); mic?.disconnect();
+  stream?.getTracks().forEach(track => { track.onended = null; track.stop(); });
+  capture = mic = stream = null;
+  if (ctx) { ctx.close().catch(() => {}); ctx = audioMeter = null; }
+  session.history = [];
+  notice();
+  view('ended');
+}
+
+async function play(audio, task) {
+  const bytes = Uint8Array.from(atob(audio), c => c.charCodeAt(0));
+  const buffer = await ctx.decodeAudioData(bytes.buffer);
+  if (turn !== task) return;
+  if (ctx.state !== 'running') await ctx.resume();
+  if (turn !== task) return;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audioMeter);
+  audioOut = source;
+  detector.clear();
+  quietUntil = performance.now() + 200;
+  source.onended = () => {
+    if (audioOut !== source) return;
+    source.disconnect();
+    audioOut = null;
+    quietUntil = performance.now() + 130;
+    detector.clear();
+    settle();
+  };
+  source.start();
+  view('reply');
+}
+
+async function send(payload) {
+  interrupt();
+  detector.clear();
+  const task = turn = new AbortController();
+  const timeout = setTimeout(() => task.abort(), 55000);
+  view('busy'); notice();
+  task.progress = line('progress',payload.audio ? 'Transcribing…' : 'Sending…');
+  let heard, replied = false, complete = false, pending = '';
+  try {
+    const response = await fetch('/api/voice', {
+      method:'POST', signal:task.signal, headers:{ ...auth, 'Content-Type':'application/json' },
+      body:JSON.stringify({ ...payload, history:session.history })
+    });
+    if (!response.ok) {
+      const info = await response.json().catch(() => null);
+      if (turn === task) notice(info?.error || 'The server is unavailable. Please try again.');
+      return;
+    }
+    const reader = response.body.getReader();
+    const decode = new TextDecoder();
+    while (turn === task) {
+      const { value, done } = await reader.read();
+      if (done || turn !== task) break;
+      pending += decode.decode(value,{stream:true});
+      const parts = pending.split('\n');
+      pending = parts.pop();
+      for (const part of parts) {
+        if (turn !== task) return;
+        if (!part) continue;
+        const data = JSON.parse(part);
+        task.progress?.remove();
+        if (data.type === 'heard') {
+          heard = data.text;
+          line('user',heard,data.lang);
+          task.progress = line('progress','SRU Buddy is thinking…');
+        } else if (data.type === 'reply') {
+          replied = true;
+          line('bot',data.text,data.lang,data.sources);
+          session.history = [...session.history,{user:heard,answer:data.text,lang:data.lang}].slice(-6);
+          task.progress = line('progress','Preparing voice…');
+        } else if (data.type === 'audio') {
+          complete = true;
+          if (ctx) await play(data.audio, task);
+          else notice('Audio is unavailable. Read the reply in the transcript.');
+        } else if (data.type === 'skip' || data.type === 'error') {
+          complete = true;
+          notice(data.message || 'I couldn’t hear the words. Try speaking a little closer.');
+        }
+      }
+    }
+    if (!complete && turn === task) throw Error('Incomplete turn');
+  } catch {
+    if (turn === task) notice(replied ? 'Playback failed. Read the reply in the transcript.' :
+      'I couldn’t reach the voice service. Please try again.');
+  } finally {
+    clearTimeout(timeout);
+    task.progress?.remove();
+    if (turn === task) {
+      turn = null;
+      if (!audioOut) settle();
+    }
+  }
+}
+
+function receive(frame) {
+  if (!session.connected || session.muted || performance.now() < quietUntil) return;
+  const action = detector.push(frame, Boolean(audioOut));
+  if (action?.type === 'start') {
+    interrupt();
+    notice();
+    view('hearing');
+  } else if (action?.type === 'turn') {
+    send({audio:encode(wavBytes(action.frames))});
+  } else if (action?.type === 'noise') settle();
+}
+
+async function startCall() {
+  if (!navigator.mediaDevices?.getUserMedia || !isSecureContext) {
+    view('error');
+    notice('Open the HTTPS link directly in Chrome or Safari to use the microphone.');
+    return;
+  }
+  const id = ++session.id;
+  interrupt();
+  session.starting = true;
+  view('starting'); notice();
+  let input;
+  try {
+    // Activate playback and request permission inside the same user gesture.
+    const unlocked = activateAudio();
+    const permission = navigator.mediaDevices.getUserMedia({ audio: {
+      echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1
+    } }).then(s => {
+      if (id === session.id) input = stream = s;
+      else s.getTracks().forEach(t => t.stop());
+    });
+    await Promise.all([unlocked,permission]);
+    if (id !== session.id) return;
+    mic = ctx.createMediaStreamSource(input);
+    if (ctx.audioWorklet) {
+      try {
+        await ctx.audioWorklet.addModule('/microphone.js');
+        if (id !== session.id) return;
+        capture = new AudioWorkletNode(ctx, 'sru-capture');
+        capture.port.onmessage = e => receive(e.data);
+      } catch { if (id !== session.id) return; }
+    }
+    if (!capture) {
+      const frames = new Frames(ctx.sampleRate, receive);
+      capture = ctx.createScriptProcessor(2048,1,1);
+      capture.onaudioprocess = e => frames.push(e.inputBuffer.getChannelData(0));
+    }
+    mic.connect(capture);
+    capture.connect(ctx.destination);
+    input.getAudioTracks()[0].onended = () => {
+      if (id === session.id) { endCall(); notice('Microphone disconnected. Start again when it’s ready.'); }
+    };
+    detector.clear(); quietUntil = 0;
+    session.connected = true; session.starting = false;
+    started = performance.now(); updateTimer();
+    timer = setInterval(updateTimer,1000);
+    settle();
+  } catch (error) {
+    if (id !== session.id) return;
+    endCall(); view('error');
+    const reason = {
+      NotAllowedError:'Allow microphone access for this site in Chrome or Safari, then start again.',
+      NotFoundError:'Connect a microphone and try again.',
+      NotReadableError:'Close other apps using the microphone and try again.',
+    };
+    notice(reason[error.name] || reason[error.message] || 'Check your connection and microphone. Try Chrome or Safari.');
+  }
+}
+function type(text) {
+  if (!text.trim() || session.starting) return;
+  try { activateAudio().catch(() => {}); } catch { /* Text still works. */ }
+  question.value = ''; submit.disabled = true;
+  send({text:text.trim()});
+}
+el('composer').onsubmit = event => { event.preventDefault(); type(question.value); };
+question.oninput = () => { submit.disabled = !question.value.trim(); };
+document.querySelectorAll('.examples button').forEach(btn => {
+  btn.onclick = () => type(btn.querySelector('span').textContent);
+});
+call.onclick = () => session.connected || session.starting ? endCall() : startCall();
+mute.onclick = () => {
+  session.muted = !session.muted;
+  stream.getAudioTracks().forEach(t => { t.enabled = !session.muted; });
+  detector.clear(); notice();
+  if (!turn && !audioOut) settle();
+  else view(stage.dataset.mode);
+};
+el('erase').onclick = () => {
+  interrupt(); session.history = [];
+  transcript.replaceChildren(); el('erase').hidden = transcript.hidden = true;
+  el('empty').hidden = false; detector.clear(); notice(); settle();
+};
+el('helpButton').onclick = () => el('guide').showModal();
+el('dismiss').onclick = () => el('guide').close();
+window.addEventListener('pagehide',endCall);
+window.addEventListener('hashchange',() => {
+  if (new URLSearchParams(location.hash.slice(1)).has('call')) location.reload();
+});
+document.addEventListener('visibilitychange',() => {
+  if (!document.hidden && session.connected && ctx?.state !== 'running')
+    ctx?.resume().catch(() => notice('Audio paused. Reopen the call to continue.'));
+});
+drawOrb(el('orb'), () => {
+  let level = detector.level;
+  if (audioOut && audioMeter) {
+    audioMeter.getByteTimeDomainData(sample);
+    let energy = 0;
+    for (const x of sample) energy += ((x-128)/128)**2;
+    level = Math.sqrt(energy/sample.length);
+  }
+  return {mode:stage.dataset.mode,level};
+});

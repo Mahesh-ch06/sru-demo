@@ -1,6 +1,35 @@
-# sru-demo
+# SRU Buddy voice demo
 
-A Telugu and English voice demo for SRU Buddy. One part tests speech from Python. The other uses a Sarvam Voice Agent to answer a dedicated phone number. The phone demo uses Sarvam’s managed conversation model. It has no connection to the live university portal, its Gemini service, the fee calculator or student records.
+This repository contains a standalone English and Telugu browser assistant. It uses Sarvam for speech recognition, conversation, language repair and spoken audio. The browser demo needs no rented number, ChatGPT model or access to the live university portal. Sarvam usage consumes credits.
+
+## Start a browser call
+
+1. Use Node.js 24. Put `SARVAM_API_KEY` in the server environment or in an ignored `.env` file at the project root. There are no npm packages to install.
+2. Run `npm start` and open [localhost](http://localhost:3000) on that computer. Use HTTPS on a phone. If you set `DEMO_ACCESS_CODE`, open the site with the fragment `#call=YOUR_URL_SAFE_CODE`. Use a separate random value here, never the API key. Keep this link private.
+3. Tap **Start call** once and allow microphone access. Wait for **Listening**, speak normally, and pause briefly. Speak again after a reply or interrupt it. **Mute** suspends input and **End call** releases the microphone. Text entry also works without a microphone.
+4. Try “Hi Buddy, ఎలా ఉన్నావు?”, “Where is SR University?” and “How do I reach it by train?” in the same call.
+
+Use current Chrome or Safari in a normal browser tab. If an in-app browser cannot access your microphone, open the full invitation in the system browser. Check site permissions, device input and media volume. Headphones can help with echo.
+
+## What happens during a call
+
+The microphone stays open during the call. A local detector sends individual utterances as mono 16 kHz WAV after about 680 ms of quiet, with a 23-second cap per turn. An AudioWorklet captures audio, with a fallback for browsers that lack worklets. The browser streams the transcript, text answer and audio result events from `/api/voice`. Speech during playback stops the response when the detector hears sustained input. Network latency and echo cancellation vary by device.
+
+The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe), Sarvam's conversation model and Bulbul. Each turn starts with automatic language detection. For an unexpected Indic script it retries in Telugu. A reply in the wrong script triggers a [translation check](https://docs.sarvam.ai/api-reference/text/translate-text). Only links from [the university notes](lib/university.js) can appear as references.
+
+The notes are a small dated snapshot of public SRU pages. This is prompt grounding. There is no model training or connection to the official SRU Buddy database, Gemini or student records. Recheck fees, deadlines and availability against the linked sources. Treat answers as guidance. Never share personal or financial information here.
+
+The app sends speech, text and up to six previous exchanges to Sarvam through the server. It does not save audio or transcripts to a database. Provider processing policies apply. The browser retains displayed text in the tab until cleared or reloaded. Ending a call resets follow-up context.
+
+## Deploy on Vercel
+
+Use the repository root with the Other preset, Node 24, and the included `vercel.json`. Set `SARVAM_API_KEY` and a random `DEMO_ACCESS_CODE` as **sensitive** server environment variables for the intended deployment environment. Redeploy after changing either value. Do not use a public client prefix for these variables. Keep the link private and rotate the demo code to revoke shared access. Without a demo code any visitor can spend credits. The per-instance request limit is only a basic safeguard. Add authenticated access and a durable rate limit before offering this to a larger audience.
+
+Run `npm test` for offline checks of turn detection, request validation, language switching, response handling and source links. Use synthetic speech and verify the hardware microphone on your own devices before a live demonstration.
+
+## Optional phone demo
+
+The separate Python tools below test standalone speech and Sarvam's paid inbound telephone service. Deploying the browser app does not activate a number.
 
 ## Answer an incoming call
 
