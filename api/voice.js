@@ -1,8 +1,6 @@
-import { prepareTurn } from '../lib/dialogue.js';
-import { remember } from '../lib/call.js';
-import { transcribe, respond, speak, streamSpeech, languageFor, ServiceError } from '../lib/sarvam.js';
+import { answerTurn } from '../lib/answer.js';
+import { transcribe, speak, streamSpeech, ServiceError } from '../lib/sarvam.js';
 import { access } from '../lib/access.js';
-import { withoutBirthDate } from '../lib/admissions.js';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (data, status = 200) => Response.json(data, { status, headers });
@@ -59,13 +57,10 @@ export async function conversation(turn, send, signal) {
   const { text, detected } = turn.wav ? await transcribe(turn.wav, signal,history.at(-1)?.lang) : turn;
   if (!text || !/[\p{L}\p{N}]/u.test(text)) return send({ type: 'skip',
     message:history.at(-1)?.lang==='te-IN' ? 'సరిగ్గా వినిపించలేదు. కొంచెం దగ్గరగా మాట్లాడండి.' : undefined });
-  const lang = languageFor(text, detected, history.at(-1)?.lang);
-  const utterance = withoutBirthDate(text.slice(0,800));
-  send({ type: 'heard', text:utterance, lang });
-  const context=prepareTurn(utterance,history,turn.memory);
-  const reply = await respond(utterance, lang, history, signal, context);
-  const shortAnswer=context.next.topic==='guidance' && ['name','offer','marks'].includes(context.next.journey?.step);
-  send({ type: 'reply', shortAnswer, text:reply.text, sources:reply.sources, options:reply.options, privateTurn:reply.privateTurn || reply.publicPhrase === false, memory:remember(context.next), lang });
+  const reply=await answerTurn({text,detected,history,memory:turn.memory},signal,
+    heard=>send({type:'heard',...heard}));
+  const {lang,shortAnswer,sources,options,privateTurn,memory}=reply;
+  send({type:'reply',shortAnswer,text:reply.text,sources,options,privateTurn,memory,lang});
   if (turn.streamAudio) return streamSpeech(reply,lang,send,signal);
   const audio = await speak(reply.text, lang, signal);
   send({ type: 'audio', audio });

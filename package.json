@@ -2,8 +2,13 @@
   "name": "sru-demo",
   "private": true,
   "type": "module",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
+    "build": "node --use-env-proxy scripts/sync-handbook.mjs",
+    "prestart": "node --use-env-proxy scripts/sync-handbook.mjs",
+    "pretest": "node --use-env-proxy scripts/sync-handbook.mjs",
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test tests/*.test.js"
   }

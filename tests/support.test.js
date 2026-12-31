@@ -156,7 +156,8 @@ test('recover a transient model failure, and speak a clarification when chat sta
   const signal=AbortSignal.timeout(1000);
   assert.match((await respond('Tell me about the robotics club','en-IN',[],signal)).text,/coordinator/);
   const out=[];
-  await conversation({text:'లైబ్రరీ ఎప్పుడు తెరుస్తారు?',history:[],streamAudio:true},r=>out.push(r),signal);
+  // Opening hours come from a verified lookup, so use a question that needs the model.
+  await conversation({text:'లైబ్రరీలో ఏఏ పత్రికలు ఉంటాయి?',history:[],streamAudio:true},r=>out.push(r),signal);
   assert.equal(tries,4);
   assert.match(out[1].text,/క్షమించండి/);
   assert.ok(out.some(m=>m.type==='pcm'));

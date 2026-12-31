@@ -1,5 +1,7 @@
 # SRU Buddy Demo
 
+This standalone draft tests the phone connection only. It has a three-minute limit and no access to browser answers. See [the integration notes](README.md#reuse-the-browser-answers-on-a-future-phone-line) before setting up a number for the full assistant.
+
 Copy the block into the prompt box under **Voice Agents → Build → Agents** in [Sarvam](https://indus.sarvam.ai/). Review the draft and test it before connecting a number. For manual setup, use the greeting and behaviour below as separate fields.
 
 ```text

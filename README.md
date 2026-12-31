@@ -4,7 +4,7 @@ This repository contains a standalone English and Telugu browser assistant. It u
 
 ## Start a browser call
 
-1. Use Node.js 24. Put `SARVAM_API_KEY` in the server environment or in an ignored `.env` file at the project root. There are no npm packages to install.
+1. Use Node.js 24. Put `SARVAM_API_KEY` in the server environment or in an ignored `.env` file at the project root. There are no npm packages to install. The first build needs network access to GitHub for the public handbook.
 2. Run `npm start` and open [localhost](http://localhost:3000) on that computer. Use HTTPS on a phone. If the demo is protected, use a seven-day invitation link or paste its demo code into the welcome screen. Keep the link private. Never paste a Sarvam key in the browser.
 3. Tap **Start call** once and allow microphone access. Wait for **Listening**, speak normally, and pause briefly. Speak again after a reply or interrupt it. **Mute** suspends input and **End call** releases the microphone. Text entry also works without a microphone.
 4. Try “Hi Buddy, ఎలా ఉన్నావు?”, “Where is SR University?” and “How do I reach it by train?” in the same call.
@@ -15,7 +15,15 @@ Use current Chrome or Safari in a normal browser tab. If an in-app browser canno
 
 The microphone stays open during the call. A local detector sends individual utterances as mono 16 kHz WAV after 420 to 500 ms of quiet, with a 23-second cap per turn. An AudioWorklet captures audio, with a fallback for browsers that lack worklets. The browser receives the transcript and answer, then queues 24 kHz PCM audio as it arrives. It also supports a single WAV reply when streaming is unavailable. A brief resumption while recognition is pending can rejoin a split question. Speech during playback stops the response when the detector hears sustained input. Network latency and echo cancellation vary by device.
 
-The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe), Sarvam's conversation model and Bulbul. Each turn starts with automatic language detection. For an unexpected Indic script it retries in Telugu. A reply in the wrong script triggers a [translation check](https://docs.sarvam.ai/api-reference/text/translate-text). Only links from [the university notes](lib/university.js) can appear as references.
+The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe), Sarvam's conversation model and Bulbul. Each turn starts with automatic language detection. For an unexpected Indic script it retries in Telugu. A reply in the wrong script triggers a [translation check](https://docs.sarvam.ai/api-reference/text/translate-text). References come from [university pages](lib/university.js) and the public sources indexed below. The model cannot provide arbitrary reference URLs.
+
+## How Buddy looks up an answer
+
+Before startup, tests or deployment, [the index builder](scripts/sync-handbook.mjs) reads a pinned revision of the public SRU Buddy repository. It selects passages from 23 handbook and reference chapters, verified or university-reported facts, and public faculty profiles. It excludes unverified registry entries, older fee tables, student placement lists and personal contact fields. The generated index stays in the server build, outside the public directory and out of Git. No access to the live university portal, student records or its database is required.
+
+[The search module](lib/retrieval.js) expands common spoken Telugu and English terms, ranks text and headings, and filters date-limited registry entries. It carries the previous topic into short follow-ups. Fixed rules handle common questions about attendance, library hours, hostel return times and placements. For other campus questions Sarvam gets up to five relevant excerpts. Guided tuition and scholarship amounts still use the separate calculator export. No handbook download takes place during a call.
+
+To update the snapshot, review the new public sources and filters, change the pinned revision, then run `npm run build` and `npm test`. Use `npm run build -- --refresh` to rebuild the same revision. A missing source fails the build. Previously generated data is reused when the builder and pinned revision are unchanged. The snapshot does not update automatically when SRU Buddy changes.
 
 ## Help with paying fees
 
@@ -49,11 +57,17 @@ node --env-file=.env --input-type=module -e "import {invitation} from './lib/acc
 
 Append the resulting path to the demo origin. Treat it as a temporary credential and keep it out of public channels. The text after `/join/` can also be pasted into the demo code field. The server issues a secure browser cookie that expires with the invitation. The link works even if the browser strips URL fragments. Old private links still work. Rotate `DEMO_ACCESS_CODE` and redeploy to revoke existing invitations and sessions.
 
-Run `npm test` for offline checks of turn detection, request validation, language switching, response handling and source links. Use synthetic speech and verify the hardware microphone on your own devices before a live demonstration.
+After the initial index build, run `npm test` for offline checks of turn detection, request validation, language switching, response handling and source links. Use synthetic speech and verify the hardware microphone on your own devices before a live demonstration.
 
 ## Optional phone demo
 
-The separate Python tools below test standalone speech and Sarvam's paid inbound telephone service. Deploying the browser app does not activate a number.
+The Python tools and [agent brief](AGENT.md) are a separate three-minute telephone smoke test. Deploying the browser app does not activate a number or give that draft access to the handbook.
+
+### Reuse the browser answers on a future phone line
+
+The browser uses [answerTurn](lib/answer.js) for the text of each response. To reuse it, expose a separately authenticated JSON webhook for a [Sarvam API tool](https://docs.sarvam.ai/voice-agents/build/tools/https-tool). Keep credentials in server and Sarvam secrets. Validate the incoming text, isolate memory and up to six recent exchanges per call, omit private turns from that history, and clear the session on hang-up or expiry. Return the answer text and language to the voice agent. The browser endpoint streams audio and is unsuitable as a phone webhook.
+
+Test language changes, interruptions, scholarship consent and dropped calls with a dedicated agent version before assigning a [supported number](https://docs.sarvam.ai/voice-agents/deploy/telephony) to an [inbound deployment](https://docs.sarvam.ai/api-reference/deployments/create). Phone audio, recognition and latency can differ from the browser. This repository has no active telephone webhook.
 
 ## Answer an incoming call
 
