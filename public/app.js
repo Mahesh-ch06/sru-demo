@@ -111,14 +111,14 @@ function updateTimer() {
   const seconds = Math.floor((performance.now() - started) / 1000);
   el('timer').textContent = [Math.floor(seconds/60), seconds%60].map(v => String(v).padStart(2,'0')).join(':');
 }
-function line(who, text, lang = '', links = []) {
+function line(who, text, lang = '', links = [], options = []) {
   el('empty').hidden = true;
   el('erase').hidden = transcript.hidden = false;
   const row = document.createElement('div');
   row.className = 'line ' + who;
   if (who !== 'progress') {
     const name = document.createElement('b');
-    if (who === 'user') name.textContent = 'You';
+    if (who === 'user') name.textContent = lang === 'te-IN' ? 'మీరు' : 'You';
     else {
       const logo = new Image();
       logo.alt = ''; logo.src = '/mark.svg';
@@ -137,6 +137,18 @@ function line(who, text, lang = '', links = []) {
     link.href = source.href;
     link.textContent = source.title + ' ↗';
     row.append(link);
+  }
+  if (options.length) {
+    const choices = document.createElement('div');
+    choices.className = 'choices';
+    choices.lang = lang;
+    for (const label of options) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => type(label);
+      choices.append(button);
+    }
+    row.append(choices);
   }
   transcript.append(row);
   while (transcript.children.length > 80) transcript.firstChild.remove();
@@ -180,6 +192,7 @@ function endCall() {
   stream?.getTracks().forEach(track => { track.onended = null; track.stop(); });
   capture = mic = stream = null;
   if (ctx) { ctx.close().catch(() => {}); ctx = audioMeter = null; }
+  transcript.querySelector('.choices')?.remove();
   session.history = [];
   notice();
   view('ended');
@@ -210,6 +223,7 @@ async function send(payload,frames) {
   task.sentAt = performance.now();
   const timeout = setTimeout(() => task.abort(), 55000);
   view('busy'); notice();
+  transcript.querySelector('.choices')?.remove();
   task.progress = line('progress',payload.audio ? 'Transcribing…' : 'Sending…');
   let heard, replied = false, complete = false, pending = '';
   try {
@@ -244,13 +258,17 @@ async function send(payload,frames) {
         if (data.type === 'heard') {
           heard = data.text;
           task.heardRow = line('user',heard,data.lang);
-          task.progress = line('progress','SRU Buddy is thinking…');
+          task.progress = line('progress',data.lang === 'te-IN' ? 'ఒక్క క్షణం…' : 'SRU Buddy is thinking…',data.lang);
         } else if (data.type === 'reply') {
           replied = true;
           task.frames = null;
-          line('bot',data.text,data.lang,data.sources);
-          session.history = [...session.history,{user:heard,answer:data.text,lang:data.lang}].slice(-6);
-          task.progress = line('progress','Preparing voice…');
+          line('bot',data.text,data.lang,data.sources,data.options);
+          // Keep guided replies out of the model prompt.
+          // Older user turns keep the guided flow intact after side questions.
+          session.history.push({user:heard,answer:data.privateTurn ? '' : data.text,lang:data.lang});
+          if (session.history.length > 40) session.history.shift();
+          if (session.history.length > 6) session.history.at(-7).answer = '';
+          task.progress = line('progress',data.lang === 'te-IN' ? 'వాయిస్ సిద్ధమవుతోంది…' : 'Preparing voice…',data.lang);
         } else if (data.type === 'pcm' || data.type === 'audio') {
           const wav = data.type === 'audio';
           if (wav) complete = true;

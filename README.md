@@ -17,11 +17,21 @@ The microphone stays open during the call. A local detector sends individual utt
 
 The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe), Sarvam's conversation model and Bulbul. Each turn starts with automatic language detection. For an unexpected Indic script it retries in Telugu. A reply in the wrong script triggers a [translation check](https://docs.sarvam.ai/api-reference/text/translate-text). Only links from [the university notes](lib/university.js) can appear as references.
 
-For a fee question, the server asks for the course and, for B.Tech, the branch before quoting standard tuition. It uses the caller’s own recent words to resolve follow-ups. The [tuition table](lib/tuition.js) uses the university’s [published semester fees](https://sru.edu.in/fee-scholarship/). With no study year specified, it quotes first-year tuition. Other charges and scholarships are separate. Verify rates for the relevant intake before relying on them. A small in-memory cache holds audio only for fixed public replies. It never caches microphone input or free-form model replies.
+## Try a scholarship conversation
 
-The notes are a small dated snapshot of public SRU pages. This is prompt grounding. There is no model training or connection to the official SRU Buddy database, Gemini or student records. Recheck fees, deadlines and availability against the linked sources. Treat answers as guidance. Never share personal or financial information here.
+Try “I want to join CSE” or “నాకు సీఎస్‌ఈలో చేరాలని ఉంది”. Plain CSE is a complete choice. Give a preferred name or skip it. Accept the scholarship offer by voice, typing or tapping a reply. Try “అవును తెలుసుకోవాలనుంది” and then “920/1000”. You can correct the marks, switch branches, ask what is included, or ask for just Semester 2. A direct tuition question still works without a name.
 
-The app sends speech, text and up to six previous exchanges to Sarvam through the server. It does not save audio or transcripts to a database. Provider processing policies apply. The browser retains displayed text in the tab until cleared or reloaded. Ending a call resets follow-up context.
+The server reads the [SRU Buddy calculator snapshot](lib/scholarships.json) for 2027–28. It matches the student's score against the exported ranges and reads the precomputed tuition and first two semester totals. Those totals include mandatory charges and exclude optional accommodation, transport and concessions. Each is an estimate subject to university verification. There is no yearly or full-course quote. Standard tuition for a selected study year is listed [by semester](lib/tuition.js).
+
+- Intermediate defaults to State Board. Naming CBSE or ICSE selects that table. Raw marks above 100 use a total of 1,000, or 500 for CBSE/ICSE marks up to 500. Give an explicit fraction for other totals. Postgraduate estimates use the qualifying degree percentage.
+- The guided estimate covers board and degree scores. Use the linked university calculator for entrance exams or additional concessions. This demo does not submit applications, collect phone numbers or access student records.
+- To refresh the data, run `node scripts/import-scholarships.mjs /path/to/University-AI <commit>` and then `npm test`. The importer only reads the calculator’s generated `frontend/src/data/feeConfig.json` at that revision. Review the intake, programme mapping and totals before publishing. Never hand-edit the generated rows.
+
+## Privacy and conversation history
+
+Use a nickname and sample marks for a demonstration. Sarvam processes microphone audio and synthesises spoken replies. The browser sends up to 40 caller turns to the demo server to maintain context. The free-form chat model receives the selected course and up to six recent exchanges, excluding guided name and marks turns. The in-memory audio cache accepts only fixed public replies. There is no transcript or audio database. Ending a call resets context. Clearing the conversation or reloading the page removes the visible transcript. Provider processing policies apply.
+
+The university notes are a dated snapshot of public SRU pages. Check the linked sources for current fees, deadlines and availability. The browser conversation is independent of the optional hosted telephone agent below.
 
 ## Deploy on Vercel
 

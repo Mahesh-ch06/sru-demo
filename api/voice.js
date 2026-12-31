@@ -24,7 +24,7 @@ export function decodeTurn(value) {
   if (!value || typeof value !== 'object') throw Error();
   const { text, audio, history = [] } = value;
   const streamAudio = value.streamAudio === true;
-  if (!Array.isArray(history) || history.length > 6 || history.some(p =>
+  if (!Array.isArray(history) || history.length > 40 || history.some(p =>
     !p || typeof p.user !== 'string' || typeof p.answer !== 'string' ||
     p.user.length > 800 || p.answer.length > 800 || !['te-IN','en-IN'].includes(p.lang))) throw Error();
   if (text !== undefined && !audio && typeof text === 'string' && text.trim() && text.length <= 500)
@@ -57,7 +57,7 @@ export async function conversation(turn, send, signal) {
   const lang = languageFor(text, detected, history.at(-1)?.lang);
   send({ type: 'heard', text: text.slice(0, 800), lang });
   const reply = await respond(text.slice(0, 800), lang, history, signal);
-  send({ type: 'reply', text:reply.text, sources:reply.sources, lang });
+  send({ type: 'reply', text:reply.text, sources:reply.sources, options:reply.options, privateTurn:reply.publicPhrase === false, lang });
   if (turn.streamAudio) return streamSpeech(reply,lang,send,signal);
   const audio = await speak(reply.text, lang, signal);
   send({ type: 'audio', audio });

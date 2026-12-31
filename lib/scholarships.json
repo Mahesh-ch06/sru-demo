@@ -1,0 +1,135 @@
+{
+  "revision": "3eff1f22d8e96f1b6074c2e27c08a68e0ae4909a",
+  "path": "frontend/src/data/feeConfig.json",
+  "policy": "sru-fee-card-2027-28-dec-2026",
+  "intake": "2027-28",
+  "programs": {
+    "btech_cse": { "level": "ug", "minimum": 55, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 0 },
+    "btech_ai_robotics": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 1 },
+    "btech_ece": { "level": "ug", "minimum": 55, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 2 },
+    "btech_eee": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 3 },
+    "btech_mech": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 3 },
+    "btech_civil": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 3 },
+    "btech_biotech": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with PCM or PCB", "table": 3 },
+    "btech_food_tech": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate (required subjects are confirmed by the Admissions Office)", "table": 3 },
+    "btech_engg_physics": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with PCM (PCM or PCB for Applied Chemistry)", "table": 3 },
+    "btech_iep": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with Maths, Physics, Chemistry (MPC)", "table": 0 },
+    "bsc_agri": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with PCB (BiPC); a 2-year agriculture or seed technology diploma with first class is also accepted", "table": 3 },
+    "bdes": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate", "table": 4 },
+    "bba": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate", "table": 5 },
+    "bsc_hospitality": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate", "table": 5 },
+    "bba_specialised": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate", "table": 3 },
+    "bca": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate (required subjects are confirmed by the Admissions Office)", "table": 5 },
+    "bsc_cs": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate (required subjects are confirmed by the Admissions Office)", "table": 5 },
+    "bsc_maths_ai": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate (required subjects are confirmed by the Admissions Office)", "table": 6 },
+    "bcom": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate", "table": 6 },
+    "bsc_physics": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate", "table": 6 },
+    "bsc_chemistry": { "level": "ug", "minimum": 50, "confirmed": true, "requirement": "10+2 / Intermediate with PCM or PCB", "table": 6 },
+    "mba": { "level": "pg", "minimum": 50, "confirmed": false, "requirement": "A recognised Bachelor's degree", "table": 7 },
+    "mba_agri": { "level": "pg", "minimum": 50, "confirmed": false, "requirement": "B.Sc. / B.Tech. in the corresponding discipline", "table": 8 },
+    "mca": { "level": "pg", "minimum": 50, "confirmed": false, "requirement": "A recognised Bachelor's degree (required subjects are confirmed by the Admissions Office)", "table": 9 },
+    "mtech": { "level": "pg", "minimum": 50, "confirmed": false, "requirement": "B.Tech. / B.E. in the corresponding discipline (M.Sc. / MCA holders are also considered)", "table": 10 },
+    "msc": { "level": "pg", "minimum": 50, "confirmed": false, "requirement": "B.Sc. / B.Tech. in the corresponding discipline", "table": 9 }
+  },
+  "tables": [
+    [
+      { "percent": 0, "tuition": 170000, "first": 192500, "second": 172500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 153000, "first": 175500, "second": 155500 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 144500, "first": 167000, "second": 147000 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 136000, "first": 158500, "second": 138500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 127500, "first": 150000, "second": 130000 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 119000, "first": 141500, "second": 121500 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 102000, "first": 124500, "second": 104500 }
+    ],
+    [
+      { "percent": 0, "tuition": 200000, "first": 222500, "second": 202500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 180000, "first": 202500, "second": 182500 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 170000, "first": 192500, "second": 172500 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 160000, "first": 182500, "second": 162500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 150000, "first": 172500, "second": 152500 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 140000, "first": 162500, "second": 142500 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 120000, "first": 142500, "second": 122500 }
+    ],
+    [
+      { "percent": 0, "tuition": 135000, "first": 157500, "second": 137500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 121500, "first": 144000, "second": 124000 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 114750, "first": 137250, "second": 117250 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 108000, "first": 130500, "second": 110500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 101250, "first": 123750, "second": 103750 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 94500, "first": 117000, "second": 97000 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 81000, "first": 103500, "second": 83500 }
+    ],
+    [
+      { "percent": 0, "tuition": 100000, "first": 122500, "second": 102500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 90000, "first": 112500, "second": 92500 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 85000, "first": 107500, "second": 87500 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 80000, "first": 102500, "second": 82500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 75000, "first": 97500, "second": 77500 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 70000, "first": 92500, "second": 72500 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 60000, "first": 82500, "second": 62500 }
+    ],
+    [
+      { "percent": 0, "tuition": 105000, "first": 127500, "second": 107500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 94500, "first": 117000, "second": 97000 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 89250, "first": 111750, "second": 91750 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 84000, "first": 106500, "second": 86500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 78750, "first": 101250, "second": 81250 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 73500, "first": 96000, "second": 76000 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 63000, "first": 85500, "second": 65500 }
+    ],
+    [
+      { "percent": 0, "tuition": 75000, "first": 97500, "second": 77500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 67500, "first": 90000, "second": 70000 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 63750, "first": 86250, "second": 66250 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 60000, "first": 82500, "second": 62500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 56250, "first": 78750, "second": 58750 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 52500, "first": 75000, "second": 55000 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 45000, "first": 67500, "second": 47500 }
+    ],
+    [
+      { "percent": 0, "tuition": 50000, "first": 72500, "second": 52500 },
+      { "percent": 10, "state_board": [60, 64.99], "cbse": [60, 64.99], "tuition": 45000, "first": 67500, "second": 47500 },
+      { "percent": 15, "state_board": [65, 69.99], "cbse": [65, 69.99], "tuition": 42500, "first": 65000, "second": 45000 },
+      { "percent": 20, "state_board": [70, 79.99], "cbse": [70, 79.99], "tuition": 40000, "first": 62500, "second": 42500 },
+      { "percent": 25, "state_board": [80, 91.99], "cbse": [80, 89.99], "tuition": 37500, "first": 60000, "second": 40000 },
+      { "percent": 30, "state_board": [92, 97.99], "cbse": [90, 94.99], "tuition": 35000, "first": 57500, "second": 37500 },
+      { "percent": 40, "state_board": [98, 100], "cbse": [95, 100], "tuition": 30000, "first": 52500, "second": 32500 }
+    ],
+    [
+      { "percent": 0, "tuition": 150000, "first": 172500, "second": 152500 },
+      { "percent": 10, "state_board": [60, 64.99], "tuition": 135000, "first": 157500, "second": 137500 },
+      { "percent": 15, "state_board": [65, 69.99], "tuition": 127500, "first": 150000, "second": 130000 },
+      { "percent": 20, "state_board": [70, 79.99], "tuition": 120000, "first": 142500, "second": 122500 },
+      { "percent": 25, "state_board": [80, 91.99], "tuition": 112500, "first": 135000, "second": 115000 },
+      { "percent": 30, "state_board": [92, 97.99], "tuition": 105000, "first": 127500, "second": 107500 },
+      { "percent": 40, "state_board": [98, 100], "tuition": 90000, "first": 112500, "second": 92500 }
+    ],
+    [
+      { "percent": 0, "tuition": 100000, "first": 122500, "second": 102500 },
+      { "percent": 10, "state_board": [60, 64.99], "tuition": 90000, "first": 112500, "second": 92500 },
+      { "percent": 15, "state_board": [65, 69.99], "tuition": 85000, "first": 107500, "second": 87500 },
+      { "percent": 20, "state_board": [70, 79.99], "tuition": 80000, "first": 102500, "second": 82500 },
+      { "percent": 25, "state_board": [80, 91.99], "tuition": 75000, "first": 97500, "second": 77500 },
+      { "percent": 30, "state_board": [92, 97.99], "tuition": 70000, "first": 92500, "second": 72500 },
+      { "percent": 40, "state_board": [98, 100], "tuition": 60000, "first": 82500, "second": 62500 }
+    ],
+    [
+      { "percent": 0, "tuition": 75000, "first": 97500, "second": 77500 },
+      { "percent": 10, "state_board": [60, 64.99], "tuition": 67500, "first": 90000, "second": 70000 },
+      { "percent": 15, "state_board": [65, 69.99], "tuition": 63750, "first": 86250, "second": 66250 },
+      { "percent": 20, "state_board": [70, 79.99], "tuition": 60000, "first": 82500, "second": 62500 },
+      { "percent": 25, "state_board": [80, 91.99], "tuition": 56250, "first": 78750, "second": 58750 },
+      { "percent": 30, "state_board": [92, 97.99], "tuition": 52500, "first": 75000, "second": 55000 },
+      { "percent": 40, "state_board": [98, 100], "tuition": 45000, "first": 67500, "second": 47500 }
+    ],
+    [
+      { "percent": 0, "tuition": 50000, "first": 72500, "second": 52500 },
+      { "percent": 10, "state_board": [60, 64.99], "tuition": 45000, "first": 67500, "second": 47500 },
+      { "percent": 15, "state_board": [65, 69.99], "tuition": 42500, "first": 65000, "second": 45000 },
+      { "percent": 20, "state_board": [70, 79.99], "tuition": 40000, "first": 62500, "second": 42500 },
+      { "percent": 25, "state_board": [80, 91.99], "tuition": 37500, "first": 60000, "second": 40000 },
+      { "percent": 30, "state_board": [92, 97.99], "tuition": 35000, "first": 57500, "second": 37500 },
+      { "percent": 40, "state_board": [98, 100], "tuition": 30000, "first": 52500, "second": 32500 }
+    ]
+  ]
+}

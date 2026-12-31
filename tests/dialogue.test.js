@@ -29,16 +29,17 @@ test('course and branch must come from the caller, one question at a time', asyn
 });
 test('fees remember caller branch, period, change of branch and language',()=>{
   const steps=['నాకు fee తెలుసుకోవాలి అనుంది','బీటెక్','సీ ఎస్ ఈ'];
-  assert.match(ask(...steps).answer,/₹3,40,000/);
+  assert.match(ask(...steps).answer,/₹1,70,000/);
   const next=ask(...steps,'per semester?');
   assert.equal(next.lang,'en-IN');
   assert.match(next.answer,/₹1,70,000 per semester/);
-  assert.match(ask(...steps,'what about ECE?').answer,/₹2,70,000/);
-  assert.match(ask(...steps,'అయితే ఈసీఈ కి?').answer,/₹2,70,000/);
-  assert.match(ask(...steps,'second year?').answer,/₹3,49,000/);
-  assert.match(ask('ECE fees','CSE కాదు ECE').answer,/₹2,70,000/);
+  assert.match(ask(...steps,'what about ECE?').answer,/₹1,35,000/);
+  assert.match(ask(...steps,'అయితే ఈసీఈ కి?').answer,/₹1,35,000/);
+  assert.match(ask(...steps,'second year?').answer,/₹1,74,500/);
+  assert.match(ask('ECE fees','CSE కాదు ECE').answer,/₹1,35,000/);
   const ai=ask('How much is AI ML?', 'CSE');
-  assert.match(ai.answer,/₹30,000/);
+  assert.match(ai.answer,/₹1,70,000 per semester/);
+  assert.doesNotMatch(ai.answer,/₹30,000|a year/);
   assert.match(ai.sources[0].href,/fee-scholarship/);
 });
 test('unknown, combined and personal figures cannot inherit the last fee',()=>{
@@ -47,17 +48,18 @@ test('unknown, combined and personal figures cannot inherit the last fee',()=>{
   }
   assert.doesNotMatch(ask('CSE fee','SRU address చెప్పు','ఫీజు ఎంత').answer,/₹/);
   assert.match(ask('fees','BTech','CAC').answer,/Did you mean/);
-  assert.match(ask('fees','BTech','CAC','yes').answer,/₹3,40,000/);
+  assert.match(ask('fees','BTech','CAC','yes').answer,/₹1,70,000/);
 });
 test('standard tuition differs by programme',()=>{
-  for (const [user,value] of [['MBA','3,00,000'],['BBA','2,00,000'],['EEE','2,00,000'],['CSE','3,40,000'],['BCA','1,50,000'],['B.Com','1,00,000'],['B.Sc Computer Science','1,50,000'],['AI and Robotics','4,00,000'],['M.Tech','1,00,000']]) {
+  for (const [user,value] of [['MBA','1,50,000'],['BBA','75,000'],['BBA Finance','1,00,000'],['EEE','1,00,000'],['CSE','1,70,000'],['BCA','75,000'],['B.Com','50,000'],['B.Sc Computer Science','75,000'],['AI and Robotics','2,00,000'],['M.Tech','50,000']]) {
     assert.ok(ask('fees for '+user).answer.includes('₹'+value),user);
   }
 });
 test('join, application and hostel answers are interactive and scoped',()=>{
   assert.match(ask('నాకు జాయిన్ కావాలని ఉంది').answer,/కోర్సు/);
   assert.match(ask('ఎలా జాయిన్ కావాలి?').answer,/అప్లై నౌ/);
-  assert.match(ask('I want to join','BTech','CSE','Yes').answer,/₹3,40,000/);
+  assert.match(ask('I want to join','BTech','CSE').answer,/full name/);
+  assert.match(ask('I want to join','BTech','CSE','Ravi','Yes').answer,/Intermediate/);
   assert.match(ask('hostel fees').answer,/non-AC/);
   assert.match(ask('hostel fees','AC','two sharing').answer,/₹1,60,000/);
   assert.match(ask('hostel fees','non ac','three').answer,/₹1,30,000/);
@@ -76,7 +78,7 @@ test('the caller can switch topic and origin, including one-word travel follow-u
   assert.match(ask('I live in Warangal','I am from Delhi, how to reach SRU?').answer,/Delhi/);
 });
 test('speech uses clean amounts, brief social answers and no repeated introduction',()=>{
-  assert.equal(forSpeech('₹3,40,000','te-IN'),'340000 రూపాయలు');
+  assert.equal(forSpeech('₹1,70,000','te-IN'),'170000 రూపాయలు');
   assert.equal(forSpeech('₹1,35,000','en-IN'),'135000 rupees');
   assert.match(ask('hi buddy, ఎలా ఉన్నావు?').answer,/బాగున్నాను/);
   assert.doesNotMatch(ask('hello').answer,/University|SRU|fees/);
