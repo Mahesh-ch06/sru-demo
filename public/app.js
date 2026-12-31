@@ -14,7 +14,7 @@ try {
   code ||= sessionStorage.getItem('sru-demo-access') || '';
 } catch { /* The invitation also works without tab storage. */ }
 let auth = {};
-const session = { history: [], connected: false, starting: false, muted: false, id: 0 };
+const session = { history: [], shortAnswer: false, connected: false, starting: false, muted: false, id: 0 };
 let ctx, audioOut, turn, stream, capture, mic, started, timer, quietUntil = 0, audioMeter;
 let prefixFrames = null;
 const sample = new Uint8Array(256);
@@ -193,7 +193,7 @@ function endCall() {
   capture = mic = stream = null;
   if (ctx) { ctx.close().catch(() => {}); ctx = audioMeter = null; }
   transcript.querySelector('.choices')?.remove();
-  session.history = [];
+  session.history = []; session.shortAnswer = false;
   notice();
   view('ended');
 }
@@ -201,13 +201,17 @@ function endCall() {
 function startOutput() {
   const queue = new VoiceQueue(ctx,audioMeter,() => {
     detector.clear();
-    quietUntil = performance.now() + 180;
+    quietUntil = performance.now() + (session.shortAnswer ? 60 : 180);
     view('reply');
   },() => {
     if (audioOut !== queue) return;
     audioOut = null;
-    quietUntil = performance.now() + 100;
-    detector.clear();
+    // Don't throw away the first syllable if the student answered just
+    // as the last packet finished. Continue through the playback boundary.
+    if (!session.shortAnswer) {
+      quietUntil = performance.now() + 100;
+      detector.clear();
+    }
     settle();
   });
   audioOut = queue;
@@ -261,6 +265,7 @@ async function send(payload,frames) {
           task.progress = line('progress',data.lang === 'te-IN' ? 'ఒక్క క్షణం…' : 'SRU Buddy is thinking…',data.lang);
         } else if (data.type === 'reply') {
           replied = true;
+          session.shortAnswer = Boolean(data.options?.length);
           task.frames = null;
           line('bot',data.text,data.lang,data.sources,data.options);
           // Keep guided replies out of the model prompt.
@@ -312,7 +317,7 @@ async function send(payload,frames) {
 
 function receive(frame) {
   if (!session.connected || session.muted || performance.now() < quietUntil) return;
-  const action = detector.push(frame, Boolean(audioOut));
+  const action = detector.push(frame, Boolean(audioOut?.started), session.shortAnswer);
   if (action?.type === 'start') {
     // If a caller continued after a breath, keep the unfinished phrase and
     // retry as one utterance. Once a reply exists, this is an interruption.
@@ -415,7 +420,7 @@ mute.onclick = () => {
   else view(stage.dataset.mode);
 };
 el('erase').onclick = () => {
-  interrupt(); session.history = []; prefixFrames = null;
+  interrupt(); session.history = []; session.shortAnswer = false; prefixFrames = null;
   transcript.replaceChildren(); el('erase').hidden = transcript.hidden = true;
   el('empty').hidden = false; detector.clear(); notice(); settle();
 };

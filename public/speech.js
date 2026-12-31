@@ -35,7 +35,7 @@ export class Detector {
     this.active = false;
     this.hits = this.gap = this.voiced = this.level = 0;
   }
-  push(frame, playback = false) {
+  push(frame, playback = false, shortAnswer = false) {
     let sum = 0;
     for (const x of frame) sum += x * x;
     const rms = this.level = Math.sqrt(sum / frame.length);
@@ -49,7 +49,10 @@ export class Detector {
         this.hits = Math.max(0, this.hits - 2);
         if (!playback) this.floor = Math.max(0.0008, Math.min(0.035, 0.955 * this.floor + 0.045 * rms));
       }
-      if (this.hits < (playback ? 8 : 3)) return;
+      // A quick "yes" often has only 80–120 ms of voiced sound. Keep the
+      // higher playback energy threshold, but allow a short, sustained reply.
+      const startFrames = playback ? (shortAnswer ? 5 : 8) : 3;
+      if (this.hits < startFrames) return;
       this.voiced = this.hits;
       this.active = true;
       return { type: 'start' };
@@ -63,7 +66,7 @@ export class Detector {
     const endGap = this.voiced < 65 ? 21 : 25;
     if (this.gap < endGap && this.frames.length < 1150) return;
     const frames = this.frames.slice(0, this.frames.length - Math.max(0, this.gap - 8));
-    const valid = this.voiced >= 6 && frames.length >= 10;
+    const valid = this.voiced >= (shortAnswer ? 4 : 6) && frames.length >= 10;
     this.clear();
     return valid ? { type: 'turn', frames } : { type: 'noise' };
   }
