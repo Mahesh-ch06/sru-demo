@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {answerTurn} from '../lib/answer.js';
-import {cleanReply,languageFor} from '../lib/sarvam.js';
+import {readMarks} from '../lib/merit.js';
+import {cleanReply,languageFor,forSpeech} from '../lib/sarvam.js';
 import {restore} from '../lib/call.js';
 import {retrieve,evidence,citations} from '../lib/retrieval.js';
 import bundle from '../lib/handbook.generated.json' with {type:'json'};
@@ -144,4 +145,27 @@ test('the model receives the right campus information and the next question uses
   assert.match((await ask('Are there any charges?')).text,/fare/);
   assert.match((await ask('What about tuition fees?')).text,/which course/i);
   assert.equal(requests,1);
+});
+
+test('Telugu score transcripts retain their denominator without accepting two unrelated marks',async t=>{
+  localOnly(t);
+  const ask=call();
+  await ask('I would like to join regular CSE.');
+  await ask('SKIP');
+  await ask('అవును, తెలుసుకోవాలని ఉంది.');
+  const quote=await ask('1000-కి 920.');
+  assert.equal(quote.lang,'te-IN');
+  assert.match(quote.text,/30%.*1,41,500.*1,21,500/);
+  for(const s of ['నాకు 1,000-కి 920 మార్కులు వచ్చాయి','౧౦౦౦–లో ౯౨౦','1000కి, 920','500-కి 460'])
+    assert.equal(readMarks(s).score,92);
+  assert.equal(readMarks('1000 920').error,'ambiguous');
+  assert.equal(readMarks('500-కి 550').error,'range');
+  assert.equal(readMarks('1000-కి -920').error,'exam');
+});
+
+test('salary ranges and decimals speak in lakhs, ordinary semester fees in rupees',()=>{
+  assert.equal(forSpeech('₹8–8.5 LPA','en-IN'),'8 to 8.5 lakh rupees per year');
+  assert.equal(forSpeech('₹49.30 LPA','en-IN'),'49.3 lakh rupees per year');
+  assert.equal(forSpeech('8–8.5 లక్షలు','te-IN'),'8 నుంచి 8.5 లక్షలు');
+  assert.equal(forSpeech('₹1,41,500','en-IN'),'141500 rupees');
 });
