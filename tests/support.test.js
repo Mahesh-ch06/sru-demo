@@ -47,7 +47,9 @@ test('a switch to money worries preserves CSE and changes what yes means',()=>{
   ask('నా పేరు రవి');
   const trouble=ask('ఫీజు కట్టడానికి పైసలు లేవు');
   assert.equal(trouble.lang,'te-IN');
-  assert.match(trouble.text,/సీఎస్.*ఫీజు/);
+  assert.equal(trouble.memory.journey.program.course,'CSE');
+  assert.match(trouble.text,/స్కాలర్.*ఫీజు/);
+  assert.doesNotMatch(trouble.text,/సీఎస్|గుర్తు/);
   assert.match(ask('అవును తెలుసుకోవాలనుంది').text,/ఇంటర్/);
   const result=ask('౯౨౦');
   assert.match(result.text,/30%.*₹1,41,500.*₹1,21,500/);
@@ -199,4 +201,120 @@ test('a curriculum question uses the chosen course and the CSE programme page',(
   assert.match(ask('Is there any practical work?').text,/projects/);
   assert.match(ask('How do I join a coding club?').text,/Coding Club/);
   assert.match(ask('920').text,/30%.*CSE/);
+});
+
+test('a combined plea for money gets a direct answer before the admissions flow',()=>{
+  const ask=phone();
+  const plea=ask("I don't have any money. Will you please study me? Will you give me money?");
+  assert.match(plea.text,/can’t give you money or pay your fees/);
+  assert.match(plea.text,/Admissions number.*concessions/);
+  assert.doesNotMatch(plea.text,/marks|which course|what.*name|₹/i);
+  assert.ok(plea.privateTurn);
+  assert.equal(plea.memory.journey.name,undefined);
+  assert.equal(plea.memory.journey.score,undefined);
+  assert.match(ask('How can I study then?').text,/first semester.*whether you can pay in parts/);
+  assert.match(ask('yes please').text,/833 100 4040/);
+  assert.match(ask('What should I say to them?').text,/I want to study.*concessions/);
+});
+
+test('financial follow-ups in Telugu never become a name or a new scholarship check',()=>{
+  const ask=phone();
+  ask('నాకు CSE-లో చేరాలని ఉంది.');
+  ask('నా దగ్గర fee కట్టడానికి డబ్బులు లేవు.');
+  const answer=ask('నన్ను చదివిస్తావా?');
+  assert.equal(answer.lang,'te-IN');
+  assert.match(answer.text,/డబ్బులు ఇవ్వలేను.*ఫీజు కట్టలేను.*నంబర్/);
+  assert.doesNotMatch(answer.text,/గారూ|గుర్తు|సీఎస్|మార్కు/);
+  assert.ok(!answer.memory.journey.name);
+  assert.equal(answer.memory.journey.program.course,'CSE');
+  const number=ask('అవును చెప్పండి');
+  assert.match(number.text,/833 100 4040/);
+  assert.doesNotMatch(number.text,/ఇంటర్|మార్కు/);
+  assert.equal(number.memory.journey.requested,false);
+  assert.match(ask('నేను వాళ్ళని ఏమని అడగాలి?').text,/రాయితీలు/);
+  assert.match(ask('ఇప్పుడు స్కాలర్‌షిప్ గురించి తెలుసుకోవాలి').text,/ఇంటర్/);
+});
+
+test('an amount of money cannot be used as Intermediate marks',()=>{
+  for(const request of ['Will you give me 920 rupees?', 'Will you pay 920 rupees?', 'Can you send me ₹920?', 'నాకు 920 రూపాయలు ఇస్తావా?']){
+    const ask=phone();
+    ask('CSE');ask('Skip');ask('Yes');
+    const answer=ask(request);
+    assert.match(answer.text,/can’t give you money|డబ్బులు ఇవ్వలేను/);
+    assert.equal(answer.memory.journey.score,undefined);
+    assert.equal(answer.memory.journey.step,'marks');
+    assert.equal(ask('Yes').memory.help,'contact');
+    assert.match(ask('I got 920 marks in Intermediate').text,/30%.*₹1,41,500/);
+  }
+});
+
+test('a request to fund studies differs from asking what the university offers',()=>{
+  for(const question of ['Will you pay my fees?', 'Can you sponsor me?', 'Please lend me money',
+    'నా దగ్గర పైసలు లేవు. నన్ను చదివిస్తారా?', 'నువ్వు నాకు డబ్బులు ఇస్తావా?',
+    'మీరు నా ఫీజు కట్టగలరా?', 'Fee కట్టడానికి నువ్వే డబ్బులు ఇస్తావా?',
+    'Nannu chadivisthava? Na daggara dabbulu levu.', 'Naaku dabbulu isthava?']){
+    const result=phone()(question);
+    assert.equal(result.memory.help,'cash',question);
+    assert.equal(result.lang,/^Will|^Can|^Please/.test(question)?'en-IN':'te-IN',question);
+    assert.ok(result.privateTurn);
+  }
+  assert.match(phone()('Will SRU give me money?').text,/can’t confirm a cash grant/);
+  assert.equal(phone()("I don’t have money to pay my tuition").memory.help,'funding');
+  assert.match(phone()('Can I pay by UPI?').text,/SRAAP/);
+  const ask=phone();
+  assert.match(ask('Will you please study me?').text,/paying the fees.*learning a subject/);
+  assert.equal(ask('Fees').memory.help,'plan');
+});
+
+test('successive requests get a useful next step without a loop or unsolicited marks',()=>{
+  const ask=phone();
+  ask('CSE');ask('Call me Ravi');
+  const replies=["I don't have any money",'Will you please study me?','Will you give me money?','Can you pay instead?','Yes'].map(ask);
+  assert.equal(new Set(replies.map(r=>r.text)).size,replies.length);
+  for(const answer of replies) {
+    assert.equal(answer.memory.journey.name,'Ravi');
+    assert.equal(answer.memory.journey.program.course,'CSE');
+    assert.doesNotMatch(answer.text,/CSE|marks|I’ve got|remember|say “yes”|Intermediate/i);
+  }
+  assert.match(replies[2].text,/833 100 4040/);
+  assert.match(replies[3].text,/concessions|apply for/);
+});
+
+test('short initials never become a caller name and the assistant keeps course context silently',()=>{
+  for(const raw of ['SC','AC','SC, AC','S.C. A.C.', 'ACSCE','ఎస్సీ', 'ఏసీ', 'ఎస్సీ ఏసీ']){
+    const ask=phone();
+    ask('సి ఎస్ ఈ');
+    const first=ask(raw);
+    assert.equal(first.memory.help,'unclear',raw);
+    assert.ok(!first.memory.journey.name);
+    const next=ask(raw);
+    assert.notEqual(next.text,first.text);
+    assert.equal(next.memory.journey.program.course,'CSE');
+    assert.doesNotMatch(first.text+next.text,/గుర్తు|గారూ|సీఎస్|CSE|remember|say “yes”/i);
+    assert.match(ask('నా పేరు రవి').text,/రవి.*స్కాలర్/);
+  }
+  const ask=phone();
+  ask('CSE');ask('Mahesh');
+  const first=ask('సి ఎస్ ఈ');
+  const second=ask('సి ఎస్ ఈ');
+  assert.notEqual(first.text,second.text);
+  assert.doesNotMatch(first.text+second.text,/గుర్తు|సీఎస్|స్కాలర్|I’ve got|CSE/i);
+  assert.equal(second.memory.journey.name,'Mahesh');
+  assert.match(ask('Check my scholarship').text,/Intermediate/);
+});
+
+test('the free-form model cannot reintroduce memorisation announcements',async t=>{
+  const saved=process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY='offline-test';
+  t.after(()=>{if(saved===undefined) delete process.env.SARVAM_API_KEY; else process.env.SARVAM_API_KEY=saved;});
+  let sample;
+  t.mock.method(globalThis,'fetch',async()=>Response.json({choices:[{message:{content:sample}}]}));
+  for(const [language,raw,expected] of [
+    ['en-IN','I’ve remembered your course. Try the Coding Club. [computing]','Try the Coding Club.'],
+    ['te-IN','సీఎస్‌ఈ అని గుర్తు పెట్టుకున్నాను. కోడింగ్ క్లబ్‌లో అడగండి. [computing]','కోడింగ్ క్లబ్‌లో అడగండి.']
+  ]){
+    sample=raw;
+    const reply=await respond('Tell me about the robotics club',language,[],AbortSignal.timeout(1000));
+    assert.equal(reply.text,expected);
+  }
 });

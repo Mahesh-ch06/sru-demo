@@ -1,5 +1,13 @@
 # SRU Buddy voice demo · 1 January 2027
 
+## Follow-up on financial help and repeated questions
+
+I reproduced the Telugu branch announcement after a short reply to a scholarship offer. The demo now keeps the course silently. It asks for clarification when the recogniser returns unclear initials. A phrase like “నన్ను చదివిస్తావా?” no longer becomes a nickname.
+
+The conversation now distinguishes difficulty paying, asking Buddy to send money, asking about university support and asking for study help. It explains that Buddy cannot send money or pay tuition. If the caller accepts the offer of the [admissions number](https://admission.sru.edu.in/), the next reply gives the number. The caller can also ask what to say to the counsellor. [Concessions](https://sru.edu.in/fee-scholarship/) require university verification. The demo makes no commitment about approval or instalments.
+
+The updated suite passed 90 tests. New cases check initials, Telugu and English requests, a spoken amount while a marks question is pending, and the meaning of “yes” after a change of topic. The original scholarship calculations and university portal are unchanged.
+
 ## What changed for the caller
 
 The [working prompt](VOICE_PROMPT.md) came first. I compared the deployed answers against concise lookups and replies based on the conversation. I used the same questions and checked the source, the language, how much the student had to repeat and whether the next question made sense.
@@ -22,7 +30,7 @@ This snapshot has no access to private records, live schedules or application st
 
 ## Checks and measurements
 
-- All 83 automated tests passed locally. They cover language changes, consent, course corrections, typed and spoken turns, time-sensitive facts, interruptions, replay state and different speech speeds. Run `npm test` to repeat them.
+- The initial release passed all 83 tests available at the time. They cover language changes, consent, course corrections, typed and spoken turns, time-sensitive facts, interruptions, replay state and different speech speeds. Run `npm test` to repeat them.
 - Chromium checks covered four screen sizes from 360 to 1280 pixels wide. A small-screen test exercised all 12 suggested questions in rotation, mute, unmute, replay, an interruption, end call and clearing. Replay did not send a new request.
 - One simulated microphone call used four synthetic utterances with real Sarvam recognition and speech. It picked up the two English questions and two Telugu questions after one tap, then returned to listening. Physical microphone echo, mobile network delays and a full 20-minute session still need a device trial.
 
