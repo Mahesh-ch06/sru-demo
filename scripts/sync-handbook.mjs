@@ -6,7 +6,17 @@ import {createHash} from 'node:crypto';
 
 const revision='4930a0200fcff823b4894bac86d2d6d3172b1d9d';
 const repo='Mahesh-ch06/University-AI';
+const directory='backend/app/sru_agent/';
+const extras={
+  policy:directory+'fee_policy_2027_28.json', policies:directory+'policies/approved_policies.json',
+  dining:directory+'knowledge_base/dining_lines.json', places:directory+'knowledge_base/place_phrases.json',
+  standing:directory+'knowledge_base/standing_answers.json', why:directory+'knowledge_base/why_sru_drafts.json',
+  approvals:directory+'knowledge_base/why_sru_approved.json',
+  employers:'backend/app/data/recruiters.json', brochure:'backend/app/data/placement_brochure_2026_27.json',
+  videos:'backend/app/data/university_videos.json'
+};
 const sources=[
+  ...Object.values(extras),
   "backend/app/sru_agent/knowledge_base/20_rankings_achievements_and_founder_2025_26.md",
   "backend/app/sru_agent/knowledge_base/21_placement_brochure_2026_27.md",
   "backend/app/sru_agent/knowledge_base/22_academic_pathways.md",
@@ -45,6 +55,7 @@ const chapters=[
   'Placements 2026–27','Academic pathways','Engineering average'
 ];
 const pages=[];
+const reference={};
 const privateLine=/\b(?:credential|confidential record|password|passcode|client[_ -]?secret|API[_ -]?key|login details|private key|aadhaar|student ID number)\b|(?:\d[ -]?){10,}|[\w.-]+@[\w.-]+/i;
 const stripped=/\b(?:superseded|do not guess|not for publication|project owner|source material|by the owner|in the knowledge base|SRU Buddy owner|approved by the|unverified claim)\b/i;
 const money=/₹|\b(?:rupees?|inr|rs\.?)\s*\d/i;
@@ -63,8 +74,14 @@ function registry(doc,path){
     if (key==='finance.bank_loan_options') text=text.split('Examples of banks')[0]+' The university has no verified exclusive lending partner. Each bank decides eligibility.';
     if (key==='finance.pm_vidyalaxmi') text='The Government of India runs PM Vidyalaxmi through banks. Students admitted on merit at an eligible institution can apply through its portal. Verify eligibility, repayment and terms with the bank. SRU cannot sanction loans.';
     if (key==='phd.research') text=text.split(' and ₹')[0]+'.';
-    if (key==='hostel.dining_and_rooms') text='Optional hostel rooms include AC doubles, triples and four-sharing. Non-AC rooms have three or four occupants.';
-    if (key==='admissions.special_concessions_count') text='SRU lists 15 special concession categories, including siblings of current students, girl students, defence families, students from outside Telangana and sports achievers. Documentation and SRU verification are required.';
+    if (key==='hostel.dining_and_rooms') text='Optional hostel rooms include AC doubles, triples and four-sharing. Non-AC rooms have three or four occupants. '+text.slice(text.indexOf('The approved student-life handbook')).replace('The approved student-life handbook','The student-life handbook');
+    if (key==='infrastructure.srix_incubator') text=text.replace(/₹[^,]+ in funding, /,'');
+    if (key==='phd.fees') {
+      const rates=text.match(/tuition per semester ₹([\d,]+) \(full-time\) or ₹([\d,]+) \(part-time\)/);
+      if (!rates) throw Error('Check doctoral tuition wording');
+      reference.doctoral={full:rates[1],part:rates[2],until:fact.valid_until,from:fact.valid_from};
+    }
+    if (key==='admissions.special_concessions_count') text='SRU lists 15 special concession categories. Eligibility for each depends on the exact conditions in the fee card and documentation. SRU verification and approval are required.';
     if (key==='admissions.lateral_entry') text=text.split('Lateral entry students pay')[0];
     if (key==='leadership.placement_officers') text=text.replace(/, [\w.]+@[\w.]+/,'');
     if (key==='contact.helpline_numbers') text='SRU Admissions and fee enquiries use the admissions helpline. Campus visits have a planning helpline.';
@@ -129,6 +146,56 @@ function faculty(doc) {
     if(heading && text && !privateLine.test(heading)) pages.push({chapter:24,heading,text,source:link});
   }
 }
+// Keep separate scope for dated, programme-specific recruiter lists, and
+// the general examples. No individual offers, salaries or student details.
+function supplement(inputs) {
+  const data=key=>JSON.parse(inputs.get(extras[key]));
+  const concessions=pages.find(p=>p.id==='admissions.special_concessions_count');
+  if(!concessions) throw Error('Review the concession validity period');
+  const add=(key,id,heading,content,reported=false)=>{
+    const text=clean(content);
+    if(!text || privateLine.test(text) || money.test(text) || /[{}]/.test(text))
+      throw Error('Review public field '+id);
+    // Reuse the fee card's registry dates. Historic brochure examples and
+    // undated campus notes have no independently verified expiry date.
+    const bounds=id.startsWith('concession.')?{from:concessions.from,until:concessions.until}:{};
+    pages.push({id,chapter:0,source:extras[key],heading,text,reported,...bounds});
+  };
+  const policy=data('policy');
+  if(policy.special_concessions.length!==15 || !policy.verified) throw Error('Review concessions');
+  for(const item of policy.special_concessions) add('policy','concession.'+item.key,'Special concession eligibility',
+    item.label+'. Supporting documents and SRU approval are required.');
+  const conditions=data('policies').policies.find(p=>p.intent_id==='SPECIAL_CONCESSIONS');
+  add('policies','concession.conditions','Combining special concessions',conditions.required_points[0]+'. For a second concession the total must remain within the stated scholarship band. Confirm eligibility with Admissions.');
+  for(const [key,group] of Object.entries(data('brochure').recruiters))
+    add('brochure','employer.'+key,'Placement recruiters '+key.replaceAll('_',' '),group.text,true);
+  const list=data('employers');
+  add('employers','employer.campus','Placement recruiter examples',
+    list.scope+' Examples include '+[...new Set([...list.packages,...list.selections])].join(', ')+'.',true);
+  const lines=data('standing').lines;
+  add('standing','payment.methods','Student fee payment methods',
+    lines.pay_details.en.split('\n')[0].replace(' (**{portal}**)',''));
+  add('standing','bus.schedule','Transport schedule',lines.bus_schedule.en);
+  const dining=data('dining').lines;
+  for(const name of ['mess','price_mess','difference','biryani','payment','hygiene','veg','nonveg','international','taste','drinks','allergy'])
+    add('dining','dining.'+name,'Dining '+name.replace('_',' '),dining[name].en);
+  const places=data('places').lines;
+  for(const name of ['hours','order','order_day_scholar'])
+    add('places','outlets.'+name,'Canteen '+name.replaceAll('_',' '),places[name].en);
+  // Mark the original university write-ups as reading material. Never recite
+  // a promotional list, or import its historic figures into current answers.
+  const approvals=data('approvals').fingerprints;
+  const drafts=data('why').drafts;
+  if(drafts.length!==6) throw Error('Review the SRU reading list');
+  for(const draft of drafts){
+    const shown=[draft.title,draft.intro,...draft.points].map(x=>JSON.stringify(x)).join(', ');
+    if(createHash('sha256').update('['+shown+']').digest('hex')!==approvals[draft.id])
+      throw Error('University write-up has changed');
+  }
+  reference.overview=extras.why;
+  reference.videos=data('videos').filter(v=>v.channel_name==='SR University Official' &&
+    v.platform==='youtube' && /^[\w-]{11}$/.test(v.id)).map(({id,category,title})=>({id,category,title:clean(title).slice(0,125)}));
+}
 async function download(path) {
   const url='https://raw.githubusercontent.com/'+repo+'/'+revision+'/'+path;
   for(let attempt=1;attempt<=3;attempt++){
@@ -136,7 +203,7 @@ async function download(path) {
       const r=await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error'});
       if(!r.ok) throw Error('HTTP '+r.status);
       const data=await r.text();
-      if(data.length<350||!/^(\s*#|\s*\{)/.test(data)) throw Error('invalid document');
+      if(data.length<350||!/^\s*[#{\[]/.test(data)) throw Error('invalid document');
       return data;
     } catch(e) {
       if(attempt===3) throw new Error('Could not refresh '+path+' ('+e.message+')');
@@ -158,14 +225,16 @@ async function build() {
   }));
   for(const path of sources){
     const raw=inputs.get(path);
+    if (Object.values(extras).includes(path)) continue;
     if(path.endsWith('.md')) markdown(raw,path);
     else if(path.endsWith('verified_facts.json')) registry(JSON.parse(raw),path);
     else faculty(JSON.parse(raw));
   }
+  supplement(inputs);
   const documents=new Set(pages.filter(p=>p.chapter>0&&p.chapter<24).map(p=>p.chapter));
   if(documents.size!==23 || pages.filter(p=>!p.chapter).length<40 || pages.filter(p=>p.chapter===24).length<250)
     throw Error('Incomplete SRU source set: '+[...documents].sort((a,b)=>a-b).join(','));
-  const bundle=JSON.stringify({buildId,repo,revision,chapters,pages});
+  const bundle=JSON.stringify({buildId,repo,revision,chapters,pages,reference});
   await writeFile(output+'.tmp',bundle);
   await rename(output+'.tmp',output);
   console.log('Indexed '+pages.length+' entries across '+documents.size+' chapters, the facts registry and the public faculty directory.');

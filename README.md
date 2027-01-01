@@ -2,12 +2,15 @@
 
 This repository contains a standalone English and Telugu browser assistant. It uses Sarvam for speech recognition, conversation, language repair and spoken audio. The browser demo needs no rented number, ChatGPT model or access to the live university portal. Sarvam usage consumes credits.
 
+The [working prompt](VOICE_PROMPT.md) describes the conversation goals. The [runtime instructions](lib/prompt.js) guide Sarvam on open questions. The [work note](WORK_NOTE.md) records the evidence, test scenarios and limits of the latest change.
+
 ## Start a browser call
 
 1. Use Node.js 24. Put `SARVAM_API_KEY` in the server environment or in an ignored `.env` file at the project root. There are no npm packages to install. The first build needs network access to GitHub for the public handbook.
 2. Run `npm start` and open [localhost](http://localhost:3000) on that computer. Use HTTPS on a phone. If the demo is protected, use a seven-day invitation link or paste its demo code into the welcome screen. Keep the link private. Never paste a Sarvam key in the browser.
 3. Tap **Start call** once and allow microphone access. Wait for **Listening**, speak normally, and pause briefly. Speak again after a reply or interrupt it. **Mute** suspends input and **End call** releases the microphone. Text entry also works without a microphone.
-4. Try “Hi Buddy, ఎలా ఉన్నావు?”, “Where is SR University?” and “How do I reach it by train?” in the same call.
+4. Try “Why should I choose SRU for CSE?”, “One more reason?” and “Can you say that again in Telugu?” in the same call.
+5. Say “Speak slower”, “మెల్లగా మాట్లాడండి”, “Speak faster” or “Normal speed” to adjust pacing. The speaker button replays the latest completed answer in this tab. Starting a new question, clearing the conversation or ending the call releases that audio.
 
 Use current Chrome or Safari in a normal browser tab. If an in-app browser cannot access your microphone, open the same call link in the system browser. Check site permissions, device input and media volume. Headphones can help with echo.
 
@@ -19,7 +22,7 @@ The server uses [Saaras](https://docs.sarvam.ai/api-reference/speech-to-text/tra
 
 ## How Buddy looks up an answer
 
-Before startup, tests or deployment, [the index builder](scripts/sync-handbook.mjs) reads a pinned revision of the public SRU Buddy repository. It selects passages from 23 handbook and reference chapters, verified or university-reported facts, and public faculty profiles. It excludes unverified registry entries, older fee tables, student placement lists and personal contact fields. The generated index stays in the server build, outside the public directory and out of Git. No access to the live university portal, student records or its database is required.
+Before startup, tests or deployment, [the index builder](scripts/sync-handbook.mjs) reads a pinned revision of the public SRU Buddy repository. It selects passages from 23 handbook and reference chapters, verified or university-reported facts, public faculty profiles, concession conditions, dining and transport notes, and programme-specific recruiter examples. Public videos appear only as links on request. It excludes unverified registry entries, older fee tables, student placement lists and personal contact fields. The generated index stays in the server build, outside the public directory and out of Git. No access to the live university portal, student records or its database is required.
 
 [The search module](lib/retrieval.js) expands common spoken Telugu and English terms, ranks text and headings, and filters date-limited registry entries. It carries the previous topic into short follow-ups. Fixed rules handle common questions about attendance, library hours, hostel return times and placements. For other campus questions Sarvam gets up to five relevant excerpts. Guided tuition and scholarship amounts still use the separate calculator export. No handbook download takes place during a call.
 

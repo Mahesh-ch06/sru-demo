@@ -1,0 +1,28 @@
+# SRU Buddy voice demo · 1 January 2027
+
+## What changed for the caller
+
+The [working prompt](VOICE_PROMPT.md) came first. I compared the deployed answers against concise lookups and replies based on the conversation. I used the same questions and checked the source, the language, how much the student had to repeat and whether the next question made sense.
+
+| What the caller says | What needed work | What the demo does now |
+| --- | --- | --- |
+| Why should I choose SRU for CSE? | The earlier reply asked the caller to choose between software and electronics. | Explains what a CSE student can build. Asking about CSE keeps the caller free to choose later. |
+| One more reason? Then, repeat that in Telugu. | A short follow-up could lead to a course list or a new topic. | Explains the Coding Club and restates that same point in Telugu. |
+| Hostel food ఎలా ఉంటుంది? మరి ఆదివారం? | The earlier answer went into hot-water timings. | Explains the meal policy. Acknowledges when the Sunday menu is unknown. |
+| Which companies recruit for CSE? What about ECE? | A campus-wide list can suggest the wrong opportunities. | Uses the programme list in the 2026–27 brochure. A past example never guarantees an offer. |
+| I can’t afford my fee. | Payment instructions would miss the student’s concern. | Acknowledges the problem and offers scholarship or concession help. The caller can skip a name and decide whether to check marks. |
+| Actually, I meant ECE. | Repeating an earlier estimate after switching courses would be misleading. | Recomputes the estimate for ECE using the existing calculator. Repeats use validated inputs and show semester figures only. |
+
+## Sources and limits
+
+The demo reads [SRU Buddy revision 4930a02](https://github.com/Mahesh-ch06/University-AI/tree/4930a0200fcff823b4894bac86d2d6d3172b1d9d) at build time. The reviewed index has 715 entries, including 23 chapters, registry facts, faculty profiles, 15 concession categories and additional public guidance. The build also checks six approved write-ups and retains 82 official video links separately. Video links open only when the caller chooses one.
+
+This snapshot has no access to private records, live schedules or application status. A new public revision requires review and a rebuild. The original portal and scholarship calculator remain unchanged. Sarvam handles speech and open questions. The [runtime prompt](lib/prompt.js) tells it to use the supplied evidence, state gaps and keep replies short. The app handles exact figures and scholarship consent separately.
+
+## Checks before release
+
+- The automated tests cover language changes, consent, course corrections, typed and spoken turns, time-sensitive facts, interruptions, replay state and different speech speeds. Run `npm test` to repeat them.
+- Chromium checks covered four screen sizes from 360 to 1280 pixels wide. A small-screen test exercised all 12 suggested questions in rotation, mute, unmute, replay, an interruption, end call and clearing. Replay did not send a new request.
+- One simulated microphone call used four synthetic utterances with real Sarvam recognition and speech. It picked up the two English questions and two Telugu questions after one tap, then returned to listening. Physical microphone echo, mobile network delays and a full 20-minute session still need a device trial.
+
+The same Sarvam speaker handles Telugu and English. The latest completed response can be replayed from this tab. End call releases microphone access and clears audio and call state. The transcript remains visible until cleared or the tab is closed. Avoid real personal data during a demo. No phone rental or inbound connection was enabled.

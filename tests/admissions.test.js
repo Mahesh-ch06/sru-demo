@@ -33,7 +33,7 @@ test('plain CSE is complete and leads to one optional name question', () => {
   }
   assert.match(last('BTech','CSE','no specialisation please').text,/call you/);
   assert.match(last('What is plain CSE?').text,/programming/);
-  assert.equal(dialogue('Tell me about CSE placements','en-IN'),null);
+  assert.match(dialogue('Tell me about CSE placements','en-IN').text,/CSE.*Microsoft/);
 });
 
 test('answers the course question first, then remembers the name when the branch changes',()=>{

@@ -12,6 +12,11 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="replay" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor" rx="3"/></symbol>
+    <symbol id="briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V4h8v3M3 12q9 4 18 0M12 12v4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></symbol>
     <symbol id="phone" viewBox="0 0 24 24"><path d="M5 3h3l2.2 5.5-2.4 1.8a16 16 0 0 0 6 6l1.9-2.5L21 16v3a2.3 2.3 0 0 1-2.4 2C10 20.1 3.9 14 3 5.5A2.3 2.3 0 0 1 5 3Z"/></symbol>
     <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></symbol>
     <symbol id="mic-off" viewBox="0 0 24 24"><path d="m2 2 20 20M9 9v3a3 3 0 0 0 5.1 2.1m.9-4V5a3 3 0 0 0-5.9-.8M5 10v2a7 7 0 0 0 12 5m2-4v-3M12 19v3m-3 0h6"/></symbol>
@@ -29,7 +34,7 @@
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
   </svg>
   <header>
-    <div class="brand"><img src="/mark.svg" alt="">SRU Buddy<span>Voice assistant</span></div>
+    <div class="brand"><img src="/mark.svg" alt="">SRU Buddy<span>AI voice assistant</span></div>
     <nav><span><svg><use href="#lang"/></svg> English <b>·</b> తెలుగు</span>
       <button id="helpButton" aria-label="How it works"><svg><use href="#help"/></svg><span>How it works</span></button>
     </nav>
@@ -37,11 +42,12 @@
   <main>
     <section id="stage" class="stage" data-mode="idle" aria-label="Voice call">
       <div class="meta"><span class="status"><i></i><span id="status">Ready</span></span>
+        <span class="hands"><svg><use href="#mic"/></svg>Hands-free</span>
         <span class="clock"><svg><use href="#time"/></svg><time id="timer">00:00</time></span></div>
       <div class="scene"><canvas id="orb" aria-hidden="true"></canvas></div>
       <div class="call-info" aria-live="polite">
         <h1 id="title">Talk to SRU Buddy</h1>
-        <p id="hint">Ask about SR University in English or Telugu.</p>
+        <p id="hint">Start a call and ask about SR University.</p>
       </div>
       <form id="accessForm" hidden>
         <input id="accessCode" aria-label="Demo code" placeholder="Demo code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="250" required>
@@ -54,24 +60,13 @@
       <p id="notice" role="alert" hidden></p>
     </section>
     <section class="panel" aria-label="Conversation">
-      <div class="panel-head"><svg><use href="#chat"/></svg><h2>Live transcript</h2>
+      <div class="panel-head"><svg><use href="#chat"/></svg><h2 id="panelTitle">Start a conversation</h2><span id="liveTag" hidden>Live</span>
         <button class="icon-btn" id="erase" title="Clear conversation" aria-label="Clear conversation" hidden><svg><use href="#clear"/></svg></button>
       </div>
       <div class="empty" id="empty">
-        <div class="placeholder">
-          <svg viewBox="0 0 90 72" fill="none" aria-hidden="true">
-            <path d="M58 26H68Q79 26 79 37V61L70 55H54Q44 55 44 45" fill="#202341" stroke="#54548b"/>
-            <path d="M24 12H50Q62 12 62 24V34Q62 46 50 46H32L20 54V46Q12 44 12 34V24Q12 12 24 12Z" fill="#252950" stroke="#9695f7"/>
-            <path d="M26 29v1m6-6v10m6-15v20m6-15v10m6-6v2" stroke="#b9b7ff" stroke-width="3"/>
-          </svg>
-          <p>Your conversation will appear here</p>
-        </div>
-        <div class="examples"><h3>Try asking</h3>
-          <button><svg><use href="#school"/></svg><span>I want to join CSE</span><svg><use href="#open"/></svg></button>
-          <button><svg><use href="#school"/></svg><span lang="te">నాకు సీఎస్‌ఈలో చేరాలని ఉంది</span><svg><use href="#open"/></svg></button>
-          <button><svg><use href="#school"/></svg><span>What courses does SRU offer?</span><svg><use href="#open"/></svg></button>
-          <button><svg><use href="#home"/></svg><span lang="te">హాస్టల్ ఫీజు ఎంత?</span><svg><use href="#open"/></svg></button>
-          <button><svg><use href="#file"/></svg><span>How do I apply for admission?</span><svg><use href="#open"/></svg></button>
+        <div class="examples">
+          <div class="suggest"><h3>Try asking</h3><button id="fresh" type="button" aria-label="Show more questions"><svg><use href="#refresh"/></svg>More</button></div>
+          <div id="topics"></div>
         </div>
       </div>
       <div id="messages" role="log" tabindex="0" aria-label="Transcript" hidden></div>
@@ -86,9 +81,9 @@
     <button class="icon-btn" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
     <h2>How it works</h2>
     <h3>Start once</h3><p>Tap Start call and allow microphone access. Say hello or ask a question. Pause for a reply. Keep this tab open. On supported phones the screen stays awake during your call.</p>
-    <h3>Speak naturally</h3><p>Switch between English and Telugu as you speak. Talk over a reply to interrupt. If you hear an echo, try headphones. You can also type.</p>
-    <h3>About this demo</h3><p>SRU Buddy uses a snapshot of public university pages. Check the linked sources for current fees and dates. It has no access to student records.</p>
-    <p>You can skip your name or give a nickname. A sample score works for a demo. Avoid sharing phone numbers, IDs or documents. Sarvam AI processes speech, replies and recent context. End call releases the mic. Clear the transcript or close this page to remove local conversation history.</p>
+    <h3>Speak naturally</h3><p>Switch between English and Telugu as you speak. Try “Speak slower”, “Repeat that in Telugu” or “మళ్లీ చెప్పండి”. You can replay the most recent answer using its speaker button. Talk over a reply to interrupt. If you hear an echo, try headphones. You can also type.</p>
+    <h3>About this demo</h3><p>SRU Buddy is an AI assistant. It uses a snapshot of public SRU Buddy and university sources. Check the linked sources for current fees and dates. It has no access to student records.</p>
+    <p>You can skip your name or give a nickname. A sample score works for a demo. Avoid sharing phone numbers, IDs or documents. Sarvam AI processes speech, replies and recent context. End call releases the mic and clears the replay audio. Clear the transcript or close this page to remove local conversation history.</p>
   </dialog>
 </body>
 </html>

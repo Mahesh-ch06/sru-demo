@@ -34,6 +34,20 @@ export function drawOrb(canvas, state) {
     ctx.scale(radius, radius);
     ctx.globalAlpha = mode === 'muted' ? .45 : 1;
     glow(0, 0, 1.79, ['#373dff91','#5551ff4d','#3040f012','#1b1a7300']);
+    // The ring follows the actual input or playback level.
+    const count = 100;
+    ctx.save();
+    ctx.lineWidth = .008;
+    for (let i=0;i<count;i++) {
+      const wave=.5+.5*Math.sin(t*4+i*.34)*Math.cos(t*3-i*.13);
+      const tall=amount*wave*.115;
+      ctx.strokeStyle='rgba(158,175,255,'+(.13+wave*.16+amount*.32)+')';
+      ctx.beginPath();
+      ctx.moveTo(0,1.105);ctx.lineTo(0,1.12+tall+(i%5===0?.035:0));
+      ctx.stroke();
+      ctx.rotate(tau/count);
+    }
+    ctx.restore();
     ctx.rotate(-.25);
     ctx.beginPath();
     ctx.arc(0,0,1,0,tau);

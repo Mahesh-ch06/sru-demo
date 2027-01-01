@@ -24,7 +24,7 @@ button:active:not(:disabled) {transform:scale(.97)}
 :focus-visible {outline:2px solid #a5c6ff;outline-offset:4px}
 p,h1,h2,h3 {margin:0}
 header,footer,.meta {display:flex;align-items:center;justify-content:space-between}
-header {height:clamp(88px,13svh,132px)}
+header {height:clamp(64px,11svh,110px)}
 .brand {font-weight:690;letter-spacing:-.85px;font-size:23px;gap:12px}
 .brand img {width:38px}
 .brand span {border-left:1px solid var(--line);padding-left:18px;margin-left:6px;color:var(--soft);font-size:15px;letter-spacing:0;font-weight:400}
@@ -36,7 +36,7 @@ nav svg,footer svg {width:17px;height:17px}
 nav button:hover,.icon-btn:hover,.examples button:hover {background:#ffffff0d;color:white}
 main {
   display:grid;grid-template-columns:1.34fr 1fr;
-  height:clamp(595px,76svh,820px);overflow:hidden;
+  height:clamp(490px,calc(100svh - clamp(64px,11svh,110px) - 76px),815px);overflow:hidden;
   border:1px solid #ffffff1c;border-radius:27px;
   background:var(--surface);box-shadow:0 24px 90px #0003;
 }
@@ -54,11 +54,11 @@ main {
 .clock svg {width:16px}
 .scene {width:100%;flex:1;min-height:0;position:relative;z-index:-1}
 canvas {position:absolute;left:-12%;top:-14%;width:124%;height:128%}
-h1 {font-size:clamp(30px,2.85vw,42px);font-weight:615;letter-spacing:-1.5px;line-height:1.18}
+h1 {font-size:clamp(30px,2.85vw,42px);font-weight:650;letter-spacing:-1.5px;line-height:1.18}
 #hint {color:#b6bed6;font-size:clamp(14px,1.2vw,17px);margin-top:10px}
 .controls {gap:13px;margin:clamp(24px,4.1vh,44px) 0 clamp(52px,8vh,97px)}
 #call {
-  border-radius:40px;min-width:179px;height:56px;gap:12px;font-weight:600;font-size:17px;
+  border-radius:40px;min-width:188px;height:56px;gap:12px;font-weight:600;font-size:17px;
   color:white;background:linear-gradient(110deg,#7365ff,#5849ed);border:1px solid #958cff;
   box-shadow:inset 0 1px 0 #ffffff20,0 6px 28px #5543ff40;
 }
@@ -71,22 +71,39 @@ h1 {font-size:clamp(30px,2.85vw,42px);font-weight:615;letter-spacing:-1.5px;line
 #mute[aria-pressed=true] {background:white;color:#181b2e}
 #notice {position:absolute;bottom:8px;left:4%;width:92%;font-size:13px;color:#ffcfad;line-height:1.35;padding:5px;border-radius:9px;background:#17192d}
 .panel {min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
-.panel-head {height:82px;border-bottom:1px solid var(--line);gap:12px;padding:0 28px;flex:none}
+.panel-head {height:clamp(62px,9.5svh,88px);border-bottom:1px solid var(--line);gap:12px;padding:0 28px;flex:none}
 .panel-head > svg {color:var(--accent);height:21px;width:21px}
 h2 {font-size:19px;letter-spacing:-.4px;font-weight:600}
 #erase {margin-left:auto}
 #erase svg {width:18px}
 .empty,#messages {min-height:0;flex:1;overflow-y:auto;padding:0 28px;scrollbar-width:thin;scrollbar-color:#353950 transparent}
 .empty {display:flex;flex-direction:column}
-.placeholder {margin:auto;text-align:center;padding:14px 0 20px;color:var(--soft);font-size:14px}
-.placeholder svg {height:74px;width:95px;display:block;margin:0 auto 10px;stroke:none;filter:drop-shadow(0 4px 18px #7165ff29)}
-.examples {display:grid;gap:9px}
-h3 {text-transform:uppercase;color:#939ab3;font-size:11px;font-weight:600;letter-spacing:1.5px;margin-bottom:4px}
-.examples button {border:1px solid var(--line);border-radius:13px;text-align:left;justify-content:flex-start;gap:13px;font-size:14px;line-height:1.45;padding:13px 15px;color:#e0e3ef;background:#ffffff03}
-.examples svg {width:18px;height:18px;color:var(--accent)}
-.examples svg:last-child {width:15px;height:15px;margin-left:auto;color:#8189a4}
-.examples [lang=te] {font-size:16px}
-form {margin:24px 28px 28px;gap:8px;padding:8px 9px 8px 17px;border:1px solid #ffffff29;border-radius:16px;background:#ffffff07}
+.suggest,.hands,.play-again {display:flex;align-items:center}
+.hands {font-size:13px;color:#c2c8e1;gap:7px}
+.hands svg {height:16px;width:16px}
+.stage.in-call .hands,.stage:not(.in-call):not([data-mode=ended]) .clock,.stage[data-mode=ended] .hands {display:none}
+#liveTag {font-size:11px;letter-spacing:.5px;border:1px solid #5ef6c328;color:#81ecc3;background:#50edb411;padding:2px 8px;border-radius:9px;text-transform:uppercase}
+.play-again {width:32px;height:32px;margin:-5px 0 -5px 1px;color:#c5bcff;border-radius:50%;background:#aaaaff12}
+.play-again:hover {background:#a1a0ff2f}
+.play-again svg {width:16px;height:16px}
+.examples {margin:auto 0;width:100%;padding:16px 0 6px}
+.suggest {justify-content:space-between;margin-bottom:14px}
+.suggest h3 {margin:0}
+h3 {text-transform:uppercase;color:#9ba6c3;font-size:11px;font-weight:600;letter-spacing:1.5px;margin-bottom:4px}
+#fresh {color:#c0baff;font-size:13px;gap:7px;border-radius:9px;padding:6px 8px;margin-right:-7px}
+#fresh svg {width:15px;height:15px}
+#topics {display:grid;gap:clamp(9px,1.6svh,16px)}
+#topics button {min-height:clamp(51px,8svh,76px);border:1px solid #c7d4ff1c;border-radius:16px;text-align:left;justify-content:flex-start;gap:13px;font-size:15px;line-height:1.35;padding:10px 16px 10px 12px;color:#e5eafa;background:linear-gradient(120deg,#e5e8ff08,#e5e8ff03)}
+#topics button:hover {background:#918cff12;border-color:#9e96ff66}
+#topics i {flex:none;display:grid;place-content:center;border-radius:12px;width:38px;height:38px;background:#9785ff19;color:#baacff}
+#topics button:nth-child(2) i {background:#40dac51a;color:#77e5d4}
+#topics button:nth-child(3) i {background:#ffab6417;color:#ffc287}
+#topics button:nth-child(4) i {background:#609efc1f;color:#8abeff}
+#topics i svg {width:20px;height:20px}
+#topics button>svg {width:17px;height:17px;margin-left:auto;color:#8189a4}
+#topics button:hover>svg {color:white}
+#topics [lang=te] {font-size:16px;line-height:1.5}
+form {flex:none;margin:clamp(14px,3svh,28px) 28px clamp(16px,3.2svh,30px);gap:8px;padding:8px 9px 8px 17px;border:1px solid #ffffff29;border-radius:16px;background:#ffffff07}
 form:focus-within {border-color:#9892ff}
 input {min-width:0;flex:1;background:none;border:0;padding:0;color:white;font-size:15px;outline:none!important}
 input::placeholder {color:#929bb6}
@@ -120,50 +137,83 @@ dialog button {float:right}
   .panel-head,.empty,#messages {padding-inline:19px}
   form {margin:18px 19px 20px}
   .stage {padding:22px 18px 0}
-  .examples button {padding:12px;gap:10px}
+  #topics button {padding:10px;gap:10px;font-size:14px}
   .brand span {display:none}
 }
+@media (max-height:690px) and (min-width:721px) {
+  .examples {padding-top:7px}
+  .suggest {margin-bottom:7px}
+  #topics button {min-height:50px;padding-block:7px}
+  #topics i {height:34px;width:34px}
+  .controls {margin:21px 0 39px}
+}
 @media (max-width:720px) {
-  body {padding:0 max(12px,3.5vw)}
-  header {height:74px;padding:0 3px}
+  body {padding:0 clamp(10px,3.3vw,18px)}
+  header {height:clamp(58px,8svh,74px);padding:0 3px}
   .brand {font-size:20px;gap:9px}
   .brand img {width:33px}
   nav {gap:12px;font-size:13px}
   nav span {gap:6px}
   nav button {padding:7px}
   nav button span,nav span svg {display:none}
-  main {display:flex;flex-direction:column;height:auto;border-radius:22px}
-  .stage {height:clamp(425px,58svh,570px);padding:16px 17px 0}
-  .stage.in-call {height:clamp(360px,50svh,510px)}
+  main {display:flex;flex-direction:column;height:clamp(585px,calc(100dvh - clamp(58px,8svh,74px) - 52px - env(safe-area-inset-bottom)),960px);border-radius:23px}
+  .stage {flex:0 0 52%;padding:14px 17px 0}
+  .stage.in-call,.stage:has(~ .panel #messages:not([hidden])) {flex-basis:44%}
+  .stage[data-mode=invite] {flex-basis:54%}
   .scene {width:100%}
-  canvas {top:-19%;height:138%}
+  canvas {top:-15%;height:130%}
   .meta {font-size:12px}
-  .clock {font-size:13px}
+  .clock,.hands {font-size:12px}
   .status {padding:5px 11px}
-  h1 {font-size:29px;letter-spacing:-1px}
-  #hint {font-size:14px;margin-top:7px}
-  .controls {margin:21px 0 43px}
-  #call,#mute {height:50px}
-  #call {min-width:161px;font-size:16px}
-  #mute {width:50px}
-  #notice {font-size:12px;bottom:3px}
-  .panel {border-left:0;border-top:1px solid var(--line)}
-  .panel-head {height:57px;gap:9px}
-  h2 {font-size:17px}
-  .placeholder {display:none}
-  .examples {padding-top:18px;gap:8px}
-  #messages {height:clamp(180px,28svh,350px);flex:none}
-  #messages:has(.choices) {height:clamp(310px,52svh,500px)}
+  h1 {font-size:clamp(23px,6.65vw,29px);letter-spacing:-.9px}
+  #hint {font-size:13px;margin-top:4px}
+  .controls {margin:16px 0 24px}
+  #call,#mute {height:49px}
+  #call {min-width:159px;font-size:16px}
+  #mute {width:49px}
+  #notice {font-size:12px;bottom:3px;position:relative;left:auto;margin:0 0 5px}
+  .stage:has(#notice:not([hidden])) .controls {margin-bottom:10px}
+  .panel {flex:1;border-left:0;border-top:1px solid var(--line)}
+  .panel-head {height:49px;gap:9px;padding:0 16px}
+  h2 {font-size:16px}
+  .empty,#messages {padding-inline:14px}
+  .empty {position:relative}
+  .panel:has(.empty:not([hidden])) .panel-head {display:none}
+  .examples {padding:6px 0 0;margin:auto 0}
+  .suggest {margin-bottom:5px}
+  #topics {gap:7px}
+  #topics button {min-height:47px;font-size:14px;padding:7px 11px 7px 8px;border-radius:13px;gap:10px}
+  #topics i {border-radius:9px;width:31px;height:31px}
+  #topics i svg {width:18px;height:18px}
+  #topics button:last-child {display:none}
+  #topics [lang=te] {font-size:15px}
+  #messages {padding-top:13px}
+  #composer {margin:12px 14px 14px;padding:6px 7px 6px 13px}
   input {font-size:16px}
-  .empty {flex:auto}
-  .line {margin-bottom:12px}
-  footer {font-size:12px;justify-content:center;text-align:center}
+  .line {margin-bottom:14px;font-size:15px}
+  .line p:lang(te) {font-size:16px}
+  footer {font-size:11px;justify-content:center;text-align:center;padding:13px 0 calc(12px + env(safe-area-inset-bottom))}
   footer a {display:none}
+}
+@media (max-height:760px) and (max-width:720px) {
+  .controls {margin:12px 0 19px}
+  .stage {flex-basis:50%}
+  .stage.in-call,.stage:has(~ .panel #messages:not([hidden])) {flex-basis:42%}
+  #topics button {min-height:42px;padding-block:5px}
+  #topics {gap:6px}
+  #composer {margin-block:8px 10px}
+  .examples {padding-top:0}
+  .suggest {margin-bottom:3px}
+  #hint {font-size:12px}
 }
 @media (max-width:359px) {
   nav > span {display:none}
-  .examples button {font-size:13px}
-  #hint {font-size:13px}
+  #topics button {font-size:13px}
+  #hint {font-size:12px}
+}
+@media (max-height:490px) and (max-width:720px) {
+  body:has(#question:focus) .stage {display:none}
+  body:has(#question:focus) main {height:calc(100dvh - 63px);min-height:210px}
 }
 @media (prefers-reduced-motion:reduce) {
   * {transition:none!important}

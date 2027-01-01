@@ -62,7 +62,7 @@ export async function conversation(turn, send, signal) {
   const {lang,shortAnswer,sources,options,privateTurn,memory}=reply;
   send({type:'reply',shortAnswer,text:reply.text,sources,options,privateTurn,memory,lang});
   if (turn.streamAudio) return streamSpeech(reply,lang,send,signal);
-  const audio = await speak(reply.text, lang, signal);
+  const audio = await speak(reply.text, lang, signal, reply.speed);
   send({ type: 'audio', audio });
 }
 

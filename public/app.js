@@ -17,6 +17,43 @@ let auth = {};
 const session = { memory:null, history: [], shortAnswer: false, connected: false, starting: false, muted: false, id: 0 };
 let ctx, audioOut, turn, stream, capture, mic, started, timer, quietUntil = 0, audioMeter;
 let prefixFrames = null;
+let lastVoice;
+function clearReplay(){
+  lastVoice?.button.remove();
+  lastVoice=null;
+}
+function replayButton(clip,playing){
+  const label=playing?'Stop audio':'Replay answer';
+  clip.button.title=label;
+  clip.button.setAttribute('aria-label', label);
+  clip.button.querySelector('use').setAttribute('href',playing?'#stop':'#replay');
+}
+// Keep only the latest completed reply in this tab. No mic audio, upload,
+// durable storage or new synthesis request is involved in a replay.
+function enableReplay(task){
+  if(!task.row || !task.clips?.length || task.signal.aborted) return;
+  const button=document.createElement('button');
+  button.className='play-again';
+  button.innerHTML='<svg aria-hidden="true"><use href="#replay"/></svg>';
+  task.row.querySelector('b').append(button);
+  const clip=lastVoice={button,chunks:task.clips};
+  replayButton(clip,!!audioOut);
+  button.onclick=async()=>{
+    if(clip!==lastVoice) return;
+    if(audioOut){interrupt();settle();return;}
+    try{
+      await activateAudio();
+      if(clip!==lastVoice || turn || audioOut) return;
+      const queue=startOutput();
+      replayButton(clip,true);
+      for(const chunk of clip.chunks){
+        if(chunk.buffer)queue.push(chunk.buffer);
+        else queue.pcm(chunk.bytes,chunk.rate);
+      }
+      queue.finish();
+    }catch{interrupt();settle();notice('Couldn’t replay audio. You can read the answer below.');}
+  };
+}
 let wakeLock;
 // Keep a foreground call awake on devices that allow it. This is optional
 // and must never block a call or outlive a hang-up.
@@ -36,12 +73,12 @@ const views = {
   invite: ['Demo access', 'Welcome to SRU Buddy', 'Open your call link or enter the demo code below.'],
   offline: ['Disconnected', 'Couldn’t connect', 'Check your network and try again.'],
   missing: ['Setup required', 'Voice service unavailable', 'The server needs a Sarvam key.'],
-  idle: ['Ready', 'Talk to SRU Buddy', 'Ask about SR University in English or Telugu.'],
+  idle: ['Ready', 'Talk to SRU Buddy', 'Start once. Speak in English or Telugu.'],
   starting: ['Connecting', 'Getting ready…', 'Allow microphone access to start your call.'],
-  listening: ['Connected', 'Listening…', 'Say hello or ask a question. Pause for a reply.'],
-  hearing: ['Connected', 'I can hear you', 'Keep speaking. I’ll answer when you pause.'],
-  busy: ['Thinking', 'One moment…', 'I’m working on your answer.'],
-  reply: ['Speaking', 'SRU Buddy is speaking', 'You can interrupt by speaking.'],
+  listening: ['Connected', 'I’m listening', 'Go ahead. I’ll reply when you pause.'],
+  hearing: ['Connected', 'I can hear you', 'Take your time.'],
+  busy: ['Connected', 'One moment…', 'Checking your question.'],
+  reply: ['Speaking', 'Speaking…', 'You can interrupt at any time.'],
   muted: ['Muted', 'Microphone muted', 'Unmute to continue your call.'],
   ended: ['Call ended', 'Call ended', 'Your microphone is off.'],
   error: ['Unavailable', 'Couldn’t start the call', 'You can also type a question.']
@@ -53,6 +90,7 @@ function view(mode) {
   el('title').textContent = title;
   el('hint').textContent = mode === 'reply' && (!session.connected || session.muted) ?
     'You can read along in the transcript.' : hint;
+  el('liveTag').hidden=!session.connected;
   const active = session.connected || session.starting;
   stage.classList.toggle('in-call',active);
   call.classList.toggle('end',active);
@@ -126,6 +164,7 @@ function updateTimer() {
 }
 function line(who, text, lang = '', links = [], options = []) {
   el('empty').hidden = true;
+  el('panelTitle').textContent='Conversation';
   el('erase').hidden = transcript.hidden = false;
   const row = document.createElement('div');
   row.className = 'line ' + who;
@@ -189,11 +228,13 @@ function interrupt() {
   }
   if (audioOut) {
     audioOut.stop();
+    if(lastVoice) replayButton(lastVoice,false);
     audioOut = null;
   }
 }
 function endCall() {
   session.id++;
+  clearReplay();
   wakeLock?.release().catch(()=>{});
   wakeLock=undefined;
   session.connected = session.starting = session.muted = false;
@@ -221,6 +262,7 @@ function startOutput() {
   },() => {
     if (audioOut !== queue) return;
     audioOut = null;
+    if(lastVoice) replayButton(lastVoice,false);
     // Don't throw away the first syllable if the student answered just
     // as the last packet finished. Continue through the playback boundary.
     if (!session.shortAnswer && !detector.active && !detector.hits) {
@@ -235,10 +277,12 @@ function startOutput() {
 
 async function send(payload,frames) {
   interrupt();
+  clearReplay();
   prefixFrames = null;
   detector.clear();
   const task = turn = new AbortController();
   task.frames = frames;
+  task.clips=[];
   task.sentAt = performance.now();
   const timeout = setTimeout(() => task.abort(), 55000);
   view('busy'); notice();
@@ -282,7 +326,7 @@ async function send(payload,frames) {
           replied = true;
           session.shortAnswer = Boolean(data.options?.length || data.shortAnswer);
           task.frames = null;
-          line('bot',data.text,data.lang,data.sources,data.options);
+          task.row=line('bot',data.text,data.lang,data.sources,data.options);
           // Keep only the last six non-sensitive turns and validated call slots.
           session.memory = data.memory;
           session.history.push({user:data.privateTurn ? '' : heard, answer:data.privateTurn ? '' : data.text,lang:data.lang});
@@ -303,12 +347,18 @@ async function send(payload,frames) {
           if (wav) {
             const buffer = await ctx.decodeAudioData(bytes.buffer);
             if (turn !== task) return;
+            task.clips.push({buffer});
             queue.push(buffer);
             queue.finish();
-          } else queue.pcm(bytes,data.rate);
+            enableReplay(task);
+          } else {
+            task.clips.push({bytes,rate:data.rate});
+            queue.pcm(bytes,data.rate);
+          }
         } else if (data.type === 'done') {
           complete = true;
           audioOut?.finish();
+          enableReplay(task);
         } else if (data.type === 'skip' || data.type === 'error') {
           complete = true;
           notice(data.message || 'I couldn’t hear the words. Try speaking a little closer.');
@@ -419,9 +469,34 @@ function type(text) {
 }
 el('composer').onsubmit = event => { event.preventDefault(); type(question.value); };
 question.oninput = () => { submit.disabled = !question.value.trim(); };
-document.querySelectorAll('.examples button').forEach(btn => {
-  btn.onclick = () => type(btn.querySelector('span').textContent);
-});
+const suggestions=[
+  [['school','Why choose SRU for CSE?'],['file','నాకు స్కాలర్‌షిప్ వస్తుందా?'],['home','Does the hostel fee include meals?'],['briefcase','Which companies recruit for CSE?']],
+  [['briefcase','Who recruits ECE students?'],['home','హాస్టల్ ఫుడ్ ఎలా ఉంటుంది?'],['file','How can I apply for admission?'],['school','I want to join regular CSE']],
+  [['school','Show me a campus tour video'],['file','లైబ్రరీ ఎప్పుడు తెరుస్తారు?'],['home','How late can seniors return to the hostel?'],['briefcase','How do I prepare for placements?']]
+];
+let offset=0;
+const questions=suggestions.flat();
+function showSuggestions(){
+  const topics=el('topics');
+  topics.replaceChildren();
+  for(let i=0;i<4;i++){
+    const [icon,text]=questions[(offset+i)%questions.length];
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.innerHTML='<i><svg><use href="#'+icon+'"/></svg></i><span></span><svg><use href="#arrow"/></svg>';
+    const label=btn.querySelector('span');
+    if(/[అ-౿]/.test(text)) label.lang='te';
+    label.textContent=text;
+    btn.onclick=()=>type(text);
+    topics.append(btn);
+  }
+}
+el('fresh').onclick=()=>{
+  const count=matchMedia('(max-width:720px)').matches?3:4;
+  offset=(offset+count)%questions.length;
+  showSuggestions();
+};
+showSuggestions();
 call.onclick = () => {
   if (stage.dataset.mode === 'offline') return connect(code);
   if (session.connected || session.starting) endCall();
@@ -437,6 +512,7 @@ mute.onclick = () => {
 };
 el('erase').onclick = () => {
   interrupt(); session.history = []; session.memory = null; session.shortAnswer = false; prefixFrames = null;
+  clearReplay();el('panelTitle').textContent='Start a conversation';
   transcript.replaceChildren(); el('erase').hidden = transcript.hidden = true;
   el('empty').hidden = false; detector.clear(); notice(); settle();
 };
