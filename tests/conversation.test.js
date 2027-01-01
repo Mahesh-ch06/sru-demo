@@ -151,3 +151,34 @@ test('Sarvam speech retains the same speaker and separates cached speeds',async 
   assert.equal(new Set(calls.map(r=>r.speaker)).size,1);
   assert.ok(calls[2].pace<calls[0].pace && calls[0].pace<calls[3].pace);
 });
+
+test('Python experience is context, not a request to start over',async t=>{
+  const ask=call(t);
+  const idea=await ask('I know a little Python. What could I actually build with classmates at SRU?');
+  assert.match(idea.text,/chatbot.*AI and ML Club.*Python/);
+  assert.ok(idea.sources.length);
+  assert.match((await ask('How do we start?')).text,/questions.*Python code/);
+  const te=await ask('నాకు పైథాన్ కొంచెం వచ్చు. ఫ్రెండ్స్‌తో కలిసి ఏ ప్రాజెక్ట్ చేయొచ్చు?');
+  assert.match(te.text,/చాట్‌బాట్.*పైథాన్/);
+  assert.match((await ask('I know Python. What else does SRU teach in CSE?')).text,/algorithms.*databases/);
+  assert.match((await ask('I know Python. Do I need a laptop on day one?')).text,/can’t confirm a laptop/);
+});
+
+test('advising a student about CSE and ECE keeps a pending scholarship intact',async t=>{
+  const ask=call(t);
+  await ask('CSE');
+  await ask('Skip');
+  await ask('Yes');
+  const comparison=await ask('I know some coding but also enjoy electronics. Should I do ECE or CSE?');
+  assert.match(comparison.text,/CSE.*software.*ECE.*circuits/);
+  assert.equal(comparison.memory.journey.program.course,'CSE');
+  assert.equal(comparison.memory.journey.step,'marks');
+  assert.match((await ask('920')).text,/30%.*CSE/);
+});
+
+test('a listed activity never establishes permission or team eligibility',async t=>{
+  const ask=call(t);
+  assert.match((await ask('Can I use Python for a class project?')).text,/instructor.*confirm/);
+  assert.match((await ask('I like cricket. Can I join a team even if I live off campus?')).text,/can’t confirm.*selection/);
+  assert.match((await ask("I'm a beginner. Is there a coding club?")).text,/weekly practice sessions.*beginners/);
+});
